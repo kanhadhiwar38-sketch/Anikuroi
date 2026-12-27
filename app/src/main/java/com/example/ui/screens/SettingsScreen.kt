@@ -129,7 +129,7 @@ fun SettingsScreen(
                     confirmButton = {
                         Button(
                             onClick = { showMxNoLoginDialog = false },
-                            colors = ButtonDefaults.buttonColors(containerColor = CinematicRed)
+                            colors = ButtonDefaults.buttonColors(containerColor = AccentPink)
                         ) {
                             Text("Got It", color = Color.White, fontWeight = FontWeight.Bold)
                         }
@@ -151,7 +151,7 @@ fun SettingsScreen(
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedTextColor = TextPrimary,
                                 unfocusedTextColor = TextPrimary,
-                                focusedBorderColor = CinematicRed,
+                                focusedBorderColor = AccentPink,
                                 unfocusedBorderColor = Color.Gray.copy(alpha = 0.3f)
                             )
                         )
@@ -171,7 +171,7 @@ fun SettingsScreen(
                                     }
                                 )
                             },
-                            colors = ButtonDefaults.buttonColors(containerColor = CinematicRed)
+                            colors = ButtonDefaults.buttonColors(containerColor = AccentPink)
                         ) {
                             Text("Save", fontWeight = FontWeight.Bold)
                         }
@@ -220,7 +220,7 @@ fun SettingsScreen(
                             modifier = Modifier
                                 .size(54.dp)
                                 .clip(CircleShape)
-                                .background(Color(0xFF222538))
+                                .background(SurfaceRaised)
                                 .clickable {
                                     if (viewModel.isLoggedIn) {
                                         photoPickerLauncher.launch("image/*")
@@ -296,7 +296,7 @@ fun SettingsScreen(
                                         showLoginForm = true
                                     }
                                 },
-                                colors = ButtonDefaults.buttonColors(containerColor = CinematicRed),
+                                colors = ButtonDefaults.buttonColors(containerColor = AccentPink),
                                 shape = RoundedCornerShape(10.dp),
                                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
                                 modifier = Modifier.height(36.dp)
@@ -460,7 +460,7 @@ fun SettingsScreen(
                                 Icon(
                                     imageVector = Icons.Filled.Bookmark,
                                     contentDescription = "My Watchlist",
-                                    tint = CinematicRed,
+                                    tint = AccentPink,
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Spacer(modifier = Modifier.width(12.dp))
@@ -476,14 +476,14 @@ fun SettingsScreen(
                                             Spacer(modifier = Modifier.width(8.dp))
                                             Box(
                                                 modifier = Modifier
-                                                    .background(CinematicRed.copy(alpha = 0.2f), RoundedCornerShape(6.dp))
+                                                    .background(AccentPink.copy(alpha = 0.2f), RoundedCornerShape(6.dp))
                                                     .padding(horizontal = 6.dp, vertical = 2.dp)
                                             ) {
                                                 Text(
                                                     text = "${favorites.size}",
                                                     fontSize = 10.sp,
                                                     fontWeight = FontWeight.Bold,
-                                                    color = CinematicRed
+                                                    color = AccentPink
                                                 )
                                             }
                                         }
@@ -888,8 +888,8 @@ fun SettingsScreen(
                                                 steps = 8,
                                                 modifier = Modifier.weight(1f),
                                                 colors = SliderDefaults.colors(
-                                                    thumbColor = CinematicRed,
-                                                    activeTrackColor = CinematicRed,
+                                                    thumbColor = AccentPink,
+                                                    activeTrackColor = AccentPink,
                                                     inactiveTrackColor = Color.White.copy(alpha = 0.18f),
                                                     activeTickColor = Color.White.copy(alpha = 0.5f),
                                                     inactiveTickColor = Color.White.copy(alpha = 0.2f)
@@ -899,7 +899,7 @@ fun SettingsScreen(
                                             Box(
                                                 modifier = Modifier
                                                     .clip(RoundedCornerShape(8.dp))
-                                                    .background(CinematicRed.copy(alpha = 0.16f))
+                                                    .background(AccentPink.copy(alpha = 0.16f))
                                                     .padding(horizontal = 10.dp, vertical = 4.dp),
                                                 contentAlignment = Alignment.Center
                                             ) {
@@ -959,8 +959,8 @@ fun SettingsScreen(
                                                 steps = 30,
                                                 modifier = Modifier.weight(1f),
                                                 colors = SliderDefaults.colors(
-                                                    thumbColor = CinematicRed,
-                                                    activeTrackColor = CinematicRed,
+                                                    thumbColor = AccentPink,
+                                                    activeTrackColor = AccentPink,
                                                     inactiveTrackColor = Color.White.copy(alpha = 0.18f),
                                                     activeTickColor = Color.White.copy(alpha = 0.4f),
                                                     inactiveTickColor = Color.White.copy(alpha = 0.15f)
@@ -970,7 +970,7 @@ fun SettingsScreen(
                                             Box(
                                                 modifier = Modifier
                                                     .clip(RoundedCornerShape(8.dp))
-                                                    .background(CinematicRed.copy(alpha = 0.16f))
+                                                    .background(AccentPink.copy(alpha = 0.16f))
                                                     .padding(horizontal = 10.dp, vertical = 4.dp),
                                                 contentAlignment = Alignment.Center
                                             ) {
@@ -1003,7 +1003,7 @@ fun SettingsScreen(
                                             modifier = Modifier
                                                 .fillMaxWidth()
                                                 .clip(RoundedCornerShape(12.dp))
-                                                .background(if (isPhoneSelected) CinematicRed.copy(alpha = 0.14f) else Color.Transparent)
+                                                .background(if (isPhoneSelected) AccentPink.copy(alpha = 0.14f) else Color.Transparent)
                                                 .clickable {
                                                     downloadStorageMode = "internal"
                                                     downloadPrefs.downloadStorageMode = "internal"
@@ -1018,7 +1018,7 @@ fun SettingsScreen(
                                                     downloadPrefs.downloadStorageMode = "internal"
                                                 },
                                                 colors = RadioButtonDefaults.colors(
-                                                    selectedColor = CinematicRed,
+                                                    selectedColor = AccentPink,
                                                     unselectedColor = TextSecondary
                                                 )
                                             )
@@ -1042,7 +1042,7 @@ fun SettingsScreen(
                                             modifier = Modifier
                                                 .fillMaxWidth()
                                                 .clip(RoundedCornerShape(12.dp))
-                                                .background(if (isSdSelected) CinematicRed.copy(alpha = 0.14f) else Color.Transparent)
+                                                .background(if (isSdSelected) AccentPink.copy(alpha = 0.14f) else Color.Transparent)
                                                 .clickable(enabled = sdCardDir != null) {
                                                     downloadStorageMode = "sdcard"
                                                     downloadPrefs.downloadStorageMode = "sdcard"
@@ -1060,7 +1060,7 @@ fun SettingsScreen(
                                                     }
                                                 },
                                                 colors = RadioButtonDefaults.colors(
-                                                    selectedColor = CinematicRed,
+                                                    selectedColor = AccentPink,
                                                     unselectedColor = TextSecondary
                                                 )
                                             )
@@ -1087,7 +1087,7 @@ fun SettingsScreen(
                                 },
                                 confirmButton = {
                                     TextButton(onClick = { showDownloadPrefsDialog = false }) {
-                                        Text("Done", color = CinematicRed, fontWeight = FontWeight.Bold)
+                                        Text("Done", color = AccentPink, fontWeight = FontWeight.Bold)
                                     }
                                 }
                             )
@@ -1172,7 +1172,7 @@ fun SettingsScreen(
                                             modifier = Modifier
                                                 .fillMaxWidth()
                                                 .clip(RoundedCornerShape(12.dp))
-                                                .background(if (skipIntroEnabled) CinematicRed.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.04f))
+                                                .background(if (skipIntroEnabled) AccentPink.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.04f))
                                                 .clickable {
                                                     skipIntroEnabled = !skipIntroEnabled
                                                     downloadPrefs.skipIntroEnabled = skipIntroEnabled
@@ -1202,7 +1202,7 @@ fun SettingsScreen(
                                                 },
                                                 colors = SwitchDefaults.colors(
                                                     checkedThumbColor = Color.White,
-                                                    checkedTrackColor = CinematicRed
+                                                    checkedTrackColor = AccentPink
                                                 )
                                             )
                                         }
@@ -1234,7 +1234,7 @@ fun SettingsScreen(
                                                     .fillMaxWidth()
                                                     .padding(vertical = 2.dp)
                                                     .clip(RoundedCornerShape(12.dp))
-                                                    .background(if (isSelected) CinematicRed.copy(alpha = 0.14f) else Color.Transparent)
+                                                    .background(if (isSelected) AccentPink.copy(alpha = 0.14f) else Color.Transparent)
                                                     .clickable {
                                                         nextEpTimingMode = modeId
                                                         downloadPrefs.nextEpisodeTimingMode = modeId
@@ -1249,7 +1249,7 @@ fun SettingsScreen(
                                                         downloadPrefs.nextEpisodeTimingMode = modeId
                                                     },
                                                     colors = RadioButtonDefaults.colors(
-                                                        selectedColor = CinematicRed,
+                                                        selectedColor = AccentPink,
                                                         unselectedColor = TextSecondary
                                                     )
                                                 )
@@ -1284,8 +1284,8 @@ fun SettingsScreen(
                                                     steps = 13,
                                                     modifier = Modifier.weight(1f),
                                                     colors = SliderDefaults.colors(
-                                                        thumbColor = CinematicRed,
-                                                        activeTrackColor = CinematicRed,
+                                                        thumbColor = AccentPink,
+                                                        activeTrackColor = AccentPink,
                                                         inactiveTrackColor = Color.White.copy(alpha = 0.18f)
                                                     )
                                                 )
@@ -1293,7 +1293,7 @@ fun SettingsScreen(
                                                 Box(
                                                     modifier = Modifier
                                                         .clip(RoundedCornerShape(8.dp))
-                                                        .background(CinematicRed.copy(alpha = 0.16f))
+                                                        .background(AccentPink.copy(alpha = 0.16f))
                                                         .padding(horizontal = 10.dp, vertical = 4.dp),
                                                     contentAlignment = Alignment.Center
                                                 ) {
@@ -1310,7 +1310,7 @@ fun SettingsScreen(
                                 },
                                 confirmButton = {
                                     TextButton(onClick = { showPlayerPrefsDialog = false }) {
-                                        Text("Done", color = CinematicRed, fontWeight = FontWeight.Bold)
+                                        Text("Done", color = AccentPink, fontWeight = FontWeight.Bold)
                                     }
                                 }
                             )
@@ -1395,20 +1395,20 @@ fun SettingsScreen(
                                     if (isTestingDns) {
                                         CircularProgressIndicator(
                                             modifier = Modifier.size(14.dp),
-                                            color = CinematicRed,
+                                            color = AccentPink,
                                             strokeWidth = 2.dp
                                         )
                                         Spacer(modifier = Modifier.width(6.dp))
-                                        Text("Testing...", color = CinematicRed, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                        Text("Testing...", color = AccentPink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                                     } else {
                                         Icon(
                                             imageVector = Icons.Filled.Speed,
                                             contentDescription = "Test DNS Speed",
-                                            tint = CinematicRed,
+                                            tint = AccentPink,
                                             modifier = Modifier.size(16.dp)
                                         )
                                         Spacer(modifier = Modifier.width(4.dp))
-                                        Text("Test Speed", color = CinematicRed, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                        Text("Test Speed", color = AccentPink, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                     }
                                 }
                             }
@@ -1433,7 +1433,7 @@ fun SettingsScreen(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .clip(RoundedCornerShape(12.dp))
-                                            .background(if (isSelected) CinematicRed.copy(alpha = 0.14f) else Color.Transparent)
+                                            .background(if (isSelected) AccentPink.copy(alpha = 0.14f) else Color.Transparent)
                                             .clickable { tempSelectedId = option.id }
                                             .padding(horizontal = 8.dp, vertical = 7.dp),
                                         verticalAlignment = Alignment.CenterVertically
@@ -1442,7 +1442,7 @@ fun SettingsScreen(
                                             selected = isSelected,
                                             onClick = { tempSelectedId = option.id },
                                             colors = RadioButtonDefaults.colors(
-                                                selectedColor = CinematicRed,
+                                                selectedColor = AccentPink,
                                                 unselectedColor = TextSecondary
                                             )
                                         )
@@ -1504,9 +1504,9 @@ fun SettingsScreen(
                                         colors = OutlinedTextFieldDefaults.colors(
                                             focusedTextColor = TextPrimary,
                                             unfocusedTextColor = TextPrimary,
-                                            focusedBorderColor = CinematicRed,
+                                            focusedBorderColor = AccentPink,
                                             unfocusedBorderColor = Color.White.copy(alpha = 0.2f),
-                                            cursorColor = CinematicRed
+                                            cursorColor = AccentPink
                                         ),
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -1531,7 +1531,7 @@ fun SettingsScreen(
                                     showDohDialog = false
                                 }
                             ) {
-                                Text("Save", color = CinematicRed, fontWeight = FontWeight.Bold)
+                                Text("Save", color = AccentPink, fontWeight = FontWeight.Bold)
                             }
                         },
                         dismissButton = {
@@ -1557,7 +1557,7 @@ fun SettingsScreen(
                         Icon(
                             imageVector = Icons.Filled.Dns,
                             contentDescription = "DNS over HTTPS",
-                            tint = CinematicRed,
+                            tint = AccentPink,
                             modifier = Modifier.size(22.dp)
                         )
                         Spacer(modifier = Modifier.width(14.dp))
@@ -1679,7 +1679,7 @@ fun SettingsScreen(
                             Icon(
                                 imageVector = Icons.Filled.Language,
                                 contentDescription = "Website",
-                                tint = CinematicRed,
+                                tint = AccentPink,
                                 modifier = Modifier.size(22.dp)
                             )
                             Spacer(modifier = Modifier.width(14.dp))
@@ -1727,7 +1727,7 @@ fun SettingsScreen(
                                 Icon(
                                     imageVector = Icons.Filled.SystemUpdate,
                                     contentDescription = "Check for Updates",
-                                    tint = CinematicRed,
+                                    tint = AccentPink,
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Spacer(modifier = Modifier.width(12.dp))
@@ -1753,7 +1753,7 @@ fun SettingsScreen(
                             if (viewModel.isCheckingUpdate) {
                                 CircularProgressIndicator(
                                     modifier = Modifier.size(18.dp),
-                                    color = CinematicRed,
+                                    color = AccentPink,
                                     strokeWidth = 2.dp
                                 )
                             } else {
@@ -1792,7 +1792,7 @@ fun SettingsScreen(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .clip(RoundedCornerShape(12.dp))
-                                            .background(if (isSelected) CinematicRed.copy(alpha = 0.15f) else Color.White.copy(alpha = 0.04f))
+                                            .background(if (isSelected) AccentPink.copy(alpha = 0.15f) else Color.White.copy(alpha = 0.04f))
                                             .clickable { onSelect() }
                                             .padding(14.dp),
                                         verticalAlignment = Alignment.CenterVertically,
@@ -1820,7 +1820,7 @@ fun SettingsScreen(
                                         RadioButton(
                                             selected = isSelected,
                                             onClick = { onSelect() },
-                                            colors = RadioButtonDefaults.colors(selectedColor = CinematicRed)
+                                            colors = RadioButtonDefaults.colors(selectedColor = AccentPink)
                                         )
                                     }
                                 }
@@ -1876,7 +1876,7 @@ fun SettingsScreen(
                                                 viewModel.applyCustomSandbox(reg.first, reg.second)
                                                 showLocationDialog = false
                                             },
-                                            colors = RadioButtonDefaults.colors(selectedColor = CinematicRed)
+                                            colors = RadioButtonDefaults.colors(selectedColor = AccentPink)
                                         )
                                         Spacer(modifier = Modifier.width(12.dp))
                                         Text(reg.third, color = TextPrimary, fontSize = 16.sp)
@@ -1909,7 +1909,7 @@ fun SettingsScreen(
                             .align(Alignment.CenterHorizontally)
                             .height(48.dp)
                             .testTag("logout_button"),
-                        colors = ButtonDefaults.buttonColors(containerColor = CinematicRed),
+                        colors = ButtonDefaults.buttonColors(containerColor = AccentPink),
                         shape = RoundedCornerShape(12.dp)
                     ) {
                         Icon(imageVector = Icons.Filled.ExitToApp, contentDescription = "Log Out")
@@ -1995,7 +1995,7 @@ fun WatchTogetherHubDialog(
                                 showJoinCodeDialog = true
                             },
                             modifier = Modifier
-                                .background(CinematicRed, CircleShape)
+                                .background(AccentPink, CircleShape)
                                 .size(40.dp)
                         ) {
                             Icon(Icons.Filled.Add, contentDescription = "Add Room Code", tint = Color.White)
@@ -2006,7 +2006,7 @@ fun WatchTogetherHubDialog(
                 Box(modifier = Modifier.fillMaxSize().padding(padding)) {
                     if (viewModel.isLoadingW2GRooms) {
                         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator(color = CinematicRed)
+                            CircularProgressIndicator(color = AccentPink)
                         }
                     } else if (viewModel.w2gPublicRooms.isEmpty()) {
                         Column(
@@ -2116,14 +2116,14 @@ fun WatchTogetherHubDialog(
                                                 verticalAlignment = Alignment.CenterVertically
                                             ) {
                                                 Surface(
-                                                    color = CinematicRed.copy(alpha = 0.2f),
+                                                    color = AccentPink.copy(alpha = 0.2f),
                                                     shape = RoundedCornerShape(4.dp)
                                                 ) {
                                                     Text(
                                                         text = "🔴 LIVE",
                                                         fontSize = 10.sp,
                                                         fontWeight = FontWeight.Bold,
-                                                        color = CinematicRed,
+                                                        color = AccentPink,
                                                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                                     )
                                                 }
@@ -2187,7 +2187,7 @@ fun WatchTogetherHubDialog(
                                         placeholder = { Text("e.g. xnqlrpw9x1aa", color = TextSecondary.copy(alpha = 0.5f)) },
                                         singleLine = true,
                                         colors = OutlinedTextFieldDefaults.colors(
-                                            focusedBorderColor = CinematicRed,
+                                            focusedBorderColor = AccentPink,
                                             unfocusedBorderColor = Color.White.copy(alpha = 0.2f),
                                             focusedTextColor = TextPrimary,
                                             unfocusedTextColor = TextPrimary
@@ -2222,7 +2222,7 @@ fun WatchTogetherHubDialog(
                                             }
                                         )
                                     },
-                                    colors = ButtonDefaults.buttonColors(containerColor = CinematicRed),
+                                    colors = ButtonDefaults.buttonColors(containerColor = AccentPink),
                                     enabled = !isJoining
                                 ) {
                                     if (isJoining) {

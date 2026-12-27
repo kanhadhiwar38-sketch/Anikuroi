@@ -2083,8 +2083,8 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                                     // HW / SW Decoder Badge Toggle
                                     Surface(
                                         shape = RoundedCornerShape(4.dp),
-                                        color = if (isHardwareDecoder) Color.White.copy(alpha = 0.18f) else CinematicRed.copy(alpha = 0.35f),
-                                        border = BorderStroke(1.dp, if (isHardwareDecoder) Color.White.copy(alpha = 0.35f) else CinematicRed),
+                                        color = if (isHardwareDecoder) Color.White.copy(alpha = 0.18f) else AccentPink.copy(alpha = 0.35f),
+                                        border = BorderStroke(1.dp, if (isHardwareDecoder) Color.White.copy(alpha = 0.35f) else AccentPink),
                                         modifier = Modifier
                                             .padding(horizontal = 4.dp)
                                             .clip(RoundedCornerShape(4.dp))
@@ -2183,7 +2183,7 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                             // Center Buffering Spinner
                             if (streamUrl.isEmpty() || isBuffering || viewModel.isPlaybackLoading) {
                                 CircularProgressIndicator(
-                                    color = CinematicRed,
+                                    color = AccentPink,
                                     modifier = Modifier
                                         .align(Alignment.Center)
                                         .size(52.dp)
@@ -2231,7 +2231,7 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                                         Icon(
                                             imageVector = Icons.Filled.SkipNext,
                                             contentDescription = "Next Episode",
-                                            tint = CinematicRed,
+                                            tint = AccentPink,
                                             modifier = Modifier.size(20.dp)
                                         )
                                     }
@@ -2538,7 +2538,7 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                             // Center Buffering Spinner (if loading)
                             if (streamUrl.isEmpty() || isBuffering || viewModel.isPlaybackLoading) {
                                 CircularProgressIndicator(
-                                    color = CinematicRed,
+                                    color = AccentPink,
                                     modifier = Modifier
                                         .align(Alignment.Center)
                                         .size(48.dp)
@@ -2783,7 +2783,7 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                             Icon(
                                 imageVector = Icons.Filled.SkipNext,
                                 contentDescription = "Skip Intro",
-                                tint = CinematicRed,
+                                tint = AccentPink,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -2801,7 +2801,7 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                 // Center loading spinner when controls are hidden and stream is still fetching/buffering
                 if (!isControllerVisible && (streamUrl.isEmpty() || isBuffering || viewModel.isPlaybackLoading)) {
                     CircularProgressIndicator(
-                        color = CinematicRed,
+                        color = AccentPink,
                         modifier = Modifier.align(Alignment.Center)
                     )
                 }
@@ -2899,7 +2899,7 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                                         }
                                         Text(
                                             text = if (isCastConnected) "Connected (Playing on TV)" else "Not connected",
-                                            color = if (isCastConnected) Color(0xFF10B981) else CinematicRed,
+                                            color = if (isCastConnected) Color(0xFF10B981) else AccentPink,
                                             fontSize = 14.sp,
                                             fontWeight = FontWeight.Bold
                                         )
@@ -2920,7 +2920,7 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                                             Spacer(modifier = Modifier.width(16.dp))
                                             Text(if (viewModel.isAniFam) "Audio / Track" else "Audio Dub Language", color = Color.White, fontSize = 14.sp)
                                         }
-                                        Text(currentDub, color = CinematicRed, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                        Text(currentDub, color = AccentPink, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                                     }
 
                                     // 2. Subtitles
@@ -2938,7 +2938,7 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                                             Spacer(modifier = Modifier.width(16.dp))
                                             Text("Subtitles", color = Color.White, fontSize = 14.sp)
                                         }
-                                        Text(currentSub, color = CinematicRed, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                        Text(currentSub, color = AccentPink, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                                     }
 
                                     // 3. Playback Speed
@@ -2955,7 +2955,7 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                                             Spacer(modifier = Modifier.width(16.dp))
                                             Text("Playback Speed", color = Color.White, fontSize = 14.sp)
                                         }
-                                        Text("${selectedSpeed}x", color = CinematicRed, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                        Text("${selectedSpeed}x", color = AccentPink, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                                     }
 
                                     // 4. Video Quality
@@ -2973,7 +2973,7 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                                             Spacer(modifier = Modifier.width(16.dp))
                                             Text("Video Quality", color = Color.White, fontSize = 14.sp)
                                         }
-                                        Text(currentQuality, color = CinematicRed, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                        Text(currentQuality, color = AccentPink, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                                     }
 
                                     // 5. Episodes List
@@ -3480,7 +3480,7 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                                                                 .fillMaxWidth(epProgress.coerceIn(0.18f, 1f))
                                                                 .height(2.5.dp)
                                                                 .clip(RoundedCornerShape(2.dp))
-                                                                .background(if (epProgress >= 0.85f) Color(0xFF2DD4BF) else CinematicRed)
+                                                                .background(if (epProgress >= 0.85f) Color(0xFF2DD4BF) else AccentPink)
                                                         )
                                                     }
                                                 }
@@ -3766,7 +3766,7 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                                     },
                                     shape = RoundedCornerShape(8.dp),
                                     colors = ButtonDefaults.buttonColors(
-                                        containerColor = if (viewModel.activeW2GRoom != null) CinematicRed else Color(0xFF2D2D30)
+                                        containerColor = if (viewModel.activeW2GRoom != null) AccentPink else Color(0xFF2D2D30)
                                     ),
                                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
                                 ) {
@@ -3846,7 +3846,7 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                                                     ) {
                                                         Text(
                                                             text = createdRoomCode!!,
-                                                            color = CinematicRed,
+                                                            color = AccentPink,
                                                             fontWeight = FontWeight.Bold,
                                                             fontSize = 18.sp,
                                                             letterSpacing = 2.sp
@@ -3868,7 +3868,7 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                                         confirmButton = {
                                             Button(
                                                 onClick = { showCreateW2GDialog = false },
-                                                colors = ButtonDefaults.buttonColors(containerColor = CinematicRed)
+                                                colors = ButtonDefaults.buttonColors(containerColor = AccentPink)
                                             ) {
                                                 Text("Start Watching", fontWeight = FontWeight.Bold)
                                             }
@@ -3903,7 +3903,7 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                                                     Column(modifier = Modifier.padding(12.dp)) {
                                                         Text(
                                                             text = existing.anime?.title ?: existing.name ?: "My Room",
-                                                            color = CinematicRed,
+                                                            color = AccentPink,
                                                             fontWeight = FontWeight.Bold,
                                                             fontSize = 14.sp
                                                         )
@@ -3934,7 +3934,7 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                                                         }
                                                     )
                                                 },
-                                                colors = ButtonDefaults.buttonColors(containerColor = CinematicRed)
+                                                colors = ButtonDefaults.buttonColors(containerColor = AccentPink)
                                             ) {
                                                 Text("End Old & Create New")
                                             }
@@ -4086,7 +4086,7 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                                             colors = CardDefaults.cardColors(
                                                 containerColor = if (isSelected) Color(0xFF271B1B) else Color(0xFF1E1E22)
                                             ),
-                                            border = if (isSelected) androidx.compose.foundation.BorderStroke(1.dp, CinematicRed) else null
+                                            border = if (isSelected) androidx.compose.foundation.BorderStroke(1.dp, AccentPink) else null
                                         ) {
                                             Row(
                                                 modifier = Modifier
@@ -4108,7 +4108,7 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                                                     modifier = Modifier
                                                         .size(24.dp)
                                                         .clip(CircleShape)
-                                                        .background(if (isSelected) CinematicRed else Color.Transparent)
+                                                        .background(if (isSelected) AccentPink else Color.Transparent)
                                                         .then(
                                                             if (!isSelected) {
                                                                 Modifier.border(2.dp, Color(0xFF6B7280), CircleShape)
@@ -4264,7 +4264,7 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                                                             .fillMaxWidth(epProgress.coerceIn(0.18f, 1f))
                                                             .height(2.5.dp)
                                                             .clip(RoundedCornerShape(2.dp))
-                                                            .background(if (epProgress >= 0.85f) Color(0xFF2DD4BF) else CinematicRed)
+                                                            .background(if (epProgress >= 0.85f) Color(0xFF2DD4BF) else AccentPink)
                                                     )
                                                 }
                                             }
@@ -4358,7 +4358,7 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                                 modifier = Modifier
                                     .size(22.dp)
                                     .clip(CircleShape)
-                                    .background(if (allSelected) CinematicRed else Color.Transparent)
+                                    .background(if (allSelected) AccentPink else Color.Transparent)
                                     .then(
                                         if (!allSelected) Modifier.border(2.dp, Color(0xFF9CA3AF), CircleShape) else Modifier
                                     ),
@@ -4395,7 +4395,7 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                                 }
                             },
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = if (selectedDownloadEpisodes.isNotEmpty()) CinematicRed else Color(0xFF3F3F46)
+                                containerColor = if (selectedDownloadEpisodes.isNotEmpty()) AccentPink else Color(0xFF3F3F46)
                             ),
                             shape = RoundedCornerShape(8.dp),
                             contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp)
@@ -4498,7 +4498,7 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                                         val isSel = viewModel.selectedSeason == seasonNum
                                         Surface(
                                             shape = RoundedCornerShape(16.dp),
-                                            color = if (isSel) CinematicRed else Color(0xFF222228),
+                                            color = if (isSel) AccentPink else Color(0xFF222228),
                                             modifier = Modifier
                                                 .clip(RoundedCornerShape(16.dp))
                                                 .clickable { viewModel.loadEpisodesForSeason(seasonNum) }
@@ -4536,7 +4536,7 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                                     Surface(
                                         shape = RoundedCornerShape(10.dp),
                                         color = if (isCurrent) Color(0xFF222228) else Color(0xFF19191D),
-                                        border = if (isCurrent) BorderStroke(1.5.dp, CinematicRed) else null,
+                                        border = if (isCurrent) BorderStroke(1.5.dp, AccentPink) else null,
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .clip(RoundedCornerShape(10.dp))
@@ -4588,7 +4588,7 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                                             Column(modifier = Modifier.weight(1f)) {
                                                 Text(
                                                     text = "Episode ${ep.episodeNumber}",
-                                                    color = if (isCurrent) CinematicRed else AccentAmber,
+                                                    color = if (isCurrent) AccentPink else AccentAmber,
                                                     fontSize = 11.sp,
                                                     fontWeight = FontWeight.Bold
                                                 )
@@ -4608,7 +4608,7 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                                                 Icon(
                                                     imageVector = Icons.Filled.PlayCircleFilled,
                                                     contentDescription = "Playing",
-                                                    tint = CinematicRed,
+                                                    tint = AccentPink,
                                                     modifier = Modifier.size(24.dp)
                                                 )
                                             }
@@ -4695,7 +4695,7 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                                     }
                                     Text(
                                         text = if (isCastConnected) "Connected (Playing on TV)" else "Not connected",
-                                        color = if (isCastConnected) Color(0xFF10B981) else CinematicRed,
+                                        color = if (isCastConnected) Color(0xFF10B981) else AccentPink,
                                         fontSize = 14.sp,
                                         fontWeight = FontWeight.Bold
                                     )
@@ -4716,7 +4716,7 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                                         Spacer(modifier = Modifier.width(16.dp))
                                         Text(if (viewModel.isAniFam) "Audio / Track" else "Audio Dub Language", color = Color.White, fontSize = 14.sp)
                                     }
-                                    Text(currentDub, color = CinematicRed, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                    Text(currentDub, color = AccentPink, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                                 }
 
                                 // 2. Subtitles
@@ -4734,7 +4734,7 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                                         Spacer(modifier = Modifier.width(16.dp))
                                         Text("Subtitles", color = Color.White, fontSize = 14.sp)
                                     }
-                                    Text(currentSub, color = CinematicRed, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                    Text(currentSub, color = AccentPink, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                                 }
 
                                 // 3. Playback Speed
@@ -4751,7 +4751,7 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                                         Spacer(modifier = Modifier.width(16.dp))
                                         Text("Playback Speed", color = Color.White, fontSize = 14.sp)
                                     }
-                                    Text("${selectedSpeed}x", color = CinematicRed, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                    Text("${selectedSpeed}x", color = AccentPink, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                                 }
 
                                 // 4. Quality Resolution
@@ -4769,7 +4769,7 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                                         Spacer(modifier = Modifier.width(16.dp))
                                         Text("Video Quality", color = Color.White, fontSize = 14.sp)
                                     }
-                                    Text(currentQuality, color = CinematicRed, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                    Text(currentQuality, color = AccentPink, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                                 }
 
                                 // 5. Episodes List (if TV Show)
@@ -5961,7 +5961,7 @@ fun OfflinePlayerScreen(
                     // Center Buffering Spinner
                     if (isOfflineBuffering) {
                         CircularProgressIndicator(
-                            color = CinematicRed,
+                            color = AccentPink,
                             modifier = Modifier.align(Alignment.Center).size(48.dp)
                         )
                     }
@@ -5992,7 +5992,7 @@ fun OfflinePlayerScreen(
                                 Icon(
                                     imageVector = Icons.Filled.SkipNext,
                                     contentDescription = "Next Episode",
-                                    tint = CinematicRed,
+                                    tint = AccentPink,
                                     modifier = Modifier.size(20.dp)
                                 )
                             }
@@ -6240,7 +6240,7 @@ fun OfflinePlayerScreen(
                                         Spacer(modifier = Modifier.width(16.dp))
                                         Text("Subtitles", color = Color.White, fontSize = 14.sp)
                                     }
-                                    Text(currentSubText, color = CinematicRed, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                    Text(currentSubText, color = AccentPink, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                                 }
 
                                 // 2. Playback Speed
@@ -6257,7 +6257,7 @@ fun OfflinePlayerScreen(
                                         Spacer(modifier = Modifier.width(16.dp))
                                         Text("Playback Speed", color = Color.White, fontSize = 14.sp)
                                     }
-                                    Text("${selectedOfflineSpeed}x", color = CinematicRed, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                    Text("${selectedOfflineSpeed}x", color = AccentPink, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                                 }
                             }
                         } else if (activeOfflineSheet == "subtitle") {
@@ -6708,7 +6708,7 @@ fun W2GPartyPlayerBottomView(
                             fontSize = 14.sp
                         ),
                         singleLine = true,
-                        cursorBrush = androidx.compose.ui.graphics.SolidColor(CinematicRed),
+                        cursorBrush = androidx.compose.ui.graphics.SolidColor(AccentPink),
                         modifier = Modifier.fillMaxWidth(),
                         decorationBox = { innerTextField ->
                             if (chatMessageInput.isEmpty()) {
