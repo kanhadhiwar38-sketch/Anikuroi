@@ -318,6 +318,11 @@ fun HomeScreen(viewModel: MovieViewModel) {
                 }
             }
 
+            // Brand provider hub: direct access to every unlocked provider.
+            item {
+                ProviderHubRow(viewModel = viewModel)
+            }
+
             // 2. OTT Platform Icons row (MovieBox & Castle separated)
             if (viewModel.isMovieBox) {
                 item {
@@ -588,6 +593,66 @@ fun HomeScreen(viewModel: MovieViewModel) {
             },
             onDismiss = { selectedStaffItem = null }
         )
+    }
+}
+
+
+@Composable
+private fun ProviderHubRow(viewModel: MovieViewModel) {
+    val providers = listOf(
+        Triple(com.example.data.preferences.PreferencesManager.PROVIDER_ANIFAM, "AniFam", com.example.R.drawable.ic_provider_anifam),
+        Triple(com.example.data.preferences.PreferencesManager.PROVIDER_CASTLE, "Castle", com.example.R.drawable.ic_provider_castle),
+        Triple(com.example.data.preferences.PreferencesManager.PROVIDER_MUSIC, "Music", com.example.R.drawable.ic_provider_music),
+        Triple(com.example.data.preferences.PreferencesManager.PROVIDER_MOVIEBOX, "MovieBox", com.example.R.drawable.ic_provider_moviebox)
+    )
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 2.dp)
+    ) {
+        Text(
+            text = "YOUR STREAMING HUB",
+            modifier = Modifier.padding(start = 16.dp, bottom = 10.dp),
+            color = TextSecondary,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 1.5.sp
+        )
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            items(providers, key = { it.first }) { provider ->
+                val selected = viewModel.activeProvider == provider.first
+                Surface(
+                    onClick = { if (!selected) viewModel.switchProvider(provider.first) },
+                    shape = RoundedCornerShape(16.dp),
+                    color = if (selected) AccentPink.copy(alpha = 0.12f) else ObsidianCard,
+                    border = BorderStroke(1.dp, if (selected) AccentPink.copy(alpha = 0.62f) else SurfaceBorder),
+                    modifier = Modifier.width(82.dp).height(82.dp)
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxSize().padding(9.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Image(
+                            painter = safePainterResource(id = provider.third),
+                            contentDescription = provider.second,
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.size(34.dp)
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = provider.second,
+                            color = if (selected) AccentPink else TextPrimary,
+                            fontSize = 10.sp,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
