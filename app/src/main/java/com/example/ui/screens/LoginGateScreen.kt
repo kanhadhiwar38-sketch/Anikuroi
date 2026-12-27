@@ -3,6 +3,7 @@ package com.example.ui.screens
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -19,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.ui.components.safePainterResource
+import com.example.ui.theme.ObsidianDark
 
 @Composable
 fun LoginGateScreen(
@@ -31,7 +33,7 @@ fun LoginGateScreen(
 ) {
     BackHandler(enabled = true) { }
     Box(
-        modifier = Modifier.fillMaxSize().background(Color(0xFF0B0D12)).padding(28.dp),
+        modifier = Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF15101A), ObsidianDark, Color(0xFF09090B)))).padding(28.dp),
         contentAlignment = Alignment.Center
     ) {
         Column(
@@ -45,9 +47,9 @@ fun LoginGateScreen(
                 modifier = Modifier.size(112.dp)
             )
             Spacer(modifier = Modifier.height(22.dp))
-            Text("Welcome to AniKuroi", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+            Text("Welcome to AniKuroi", color = Color.White, fontSize = 29.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
             Spacer(modifier = Modifier.height(8.dp))
-            Text("Sign in to continue to your anime universe", color = Color(0xFFB7BAC6), fontSize = 14.sp, textAlign = TextAlign.Center)
+            Text("Sign in to continue to your anime universe", color = Color(0xFFA6A2B0), fontSize = 14.sp, textAlign = TextAlign.Center)
             Spacer(modifier = Modifier.height(32.dp))
             Button(
                 onClick = onGoogleSignIn,
@@ -80,7 +82,7 @@ fun LoginGateScreen(
                 modifier = Modifier.fillMaxWidth().height(50.dp),
                 shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = Color(0xFF292D38),
+                    containerColor = Color(0xFF191922),
                     contentColor = Color.White
                 )
             ) {
@@ -88,7 +90,7 @@ fun LoginGateScreen(
             }
             if (message.isNotBlank()) {
                 Spacer(modifier = Modifier.height(18.dp))
-                Text(message, color = Color(0xFFFFB4AB), fontSize = 12.sp, textAlign = TextAlign.Center)
+                Text(message, color = Color(0xFFFF8CB9), fontSize = 12.sp, textAlign = TextAlign.Center)
             }
             Spacer(modifier = Modifier.height(24.dp))
             Text(
