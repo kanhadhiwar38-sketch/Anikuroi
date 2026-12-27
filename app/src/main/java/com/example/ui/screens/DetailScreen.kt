@@ -209,7 +209,7 @@ fun DetailScreen(viewModel: MovieViewModel) {
                             Icon(
                                 imageVector = if (isFav) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
                                 contentDescription = "Favorite",
-                                tint = if (isFav) CinematicRed else TextPrimary,
+                                tint = if (isFav) AccentPink else TextPrimary,
                                 modifier = Modifier.size(28.dp)
                             )
                         }
@@ -387,7 +387,7 @@ fun DetailScreen(viewModel: MovieViewModel) {
                             onClick = {
                                 viewModel.selectMovieDirect()
                             },
-                            colors = ButtonDefaults.buttonColors(containerColor = CinematicRed),
+                            colors = ButtonDefaults.buttonColors(containerColor = AccentPink),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(50.dp)
@@ -448,7 +448,7 @@ fun DetailScreen(viewModel: MovieViewModel) {
                                     onClick = { viewModel.loadEpisodesForSeason(s) },
                                     label = { Text("Season $s") },
                                     colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = CinematicRed,
+                                        selectedContainerColor = AccentPink,
                                         selectedLabelColor = Color.White,
                                         containerColor = ObsidianCard,
                                         labelColor = TextSecondary
@@ -474,7 +474,7 @@ fun DetailScreen(viewModel: MovieViewModel) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 CircularProgressIndicator(
                                     modifier = Modifier.size(28.dp),
-                                    color = CinematicRed,
+                                    color = AccentPink,
                                     strokeWidth = 2.dp
                                 )
                                 Spacer(modifier = Modifier.height(10.dp))
@@ -552,7 +552,7 @@ fun DetailScreen(viewModel: MovieViewModel) {
                                 )
                             }
                             Spacer(modifier = Modifier.width(4.dp))
-                            Icon(Icons.Filled.PlayCircleFilled, contentDescription = "Play", tint = CinematicRed, modifier = Modifier.size(32.dp))
+                            Icon(Icons.Filled.PlayCircleFilled, contentDescription = "Play", tint = AccentPink, modifier = Modifier.size(32.dp))
                         }
                     }
                 }
