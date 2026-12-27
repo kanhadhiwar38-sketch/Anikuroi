@@ -194,7 +194,7 @@ fun SplashScreen(
             // Smooth sleek loading bar
             CircularProgressIndicator(
                 modifier = Modifier.size(24.dp),
-                color = CinematicRed,
+                color = AccentPink,
                 strokeWidth = 2.dp
             )
         }
@@ -287,7 +287,7 @@ fun LockoutScreen(viewModel: MovieViewModel) {
             Icon(
                 imageVector = Icons.Filled.PublicOff,
                 contentDescription = "Geofenced",
-                tint = CinematicRed,
+                tint = AccentPink,
                 modifier = Modifier
                     .size(96.dp)
                     .padding(bottom = 16.dp)
@@ -351,7 +351,7 @@ fun LockoutScreen(viewModel: MovieViewModel) {
                         onClick = {
                             viewModel.submitDeveloperPassword("or666")
                         },
-                        colors = ButtonDefaults.buttonColors(containerColor = CinematicRed),
+                        colors = ButtonDefaults.buttonColors(containerColor = AccentPink),
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("auto_bypass_button")
@@ -381,14 +381,14 @@ fun LockoutScreen(viewModel: MovieViewModel) {
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedTextColor = TextPrimary,
                                 unfocusedTextColor = TextPrimary,
-                                focusedBorderColor = CinematicRed,
+                                focusedBorderColor = AccentPink,
                                 unfocusedBorderColor = TextSecondary
                             ),
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth().testTag("password_input")
                         )
                         if (loginError) {
-                            Text("Invalid security key. Hint: 'or666'", color = CinematicRed, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+                            Text("Invalid security key. Hint: 'or666'", color = AccentPink, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
                         }
                     }
                 },
@@ -402,7 +402,7 @@ fun LockoutScreen(viewModel: MovieViewModel) {
                                 loginError = true
                             }
                         },
-                        colors = ButtonDefaults.buttonColors(containerColor = CinematicRed)
+                        colors = ButtonDefaults.buttonColors(containerColor = AccentPink)
                     ) {
                         Text("Verify Key")
                     }
@@ -594,7 +594,7 @@ fun ForceUpdateFullScreen(
                 text = "Version ${updateInfo.latestVersionName} is now available",
                 fontSize = 14.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = CinematicRed
+                color = AccentPink
             )
 
             Spacer(modifier = Modifier.height(16.dp))
@@ -634,7 +634,7 @@ fun ForceUpdateFullScreen(
                             .fillMaxWidth()
                             .height(8.dp)
                             .clip(RoundedCornerShape(4.dp)),
-                        color = CinematicRed,
+                        color = AccentPink,
                         trackColor = Color(0xFF333338)
                     )
                     Spacer(modifier = Modifier.height(10.dp))
@@ -651,7 +651,7 @@ fun ForceUpdateFullScreen(
                         .fillMaxWidth()
                         .height(50.dp),
                     shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = CinematicRed)
+                    colors = ButtonDefaults.buttonColors(containerColor = AccentPink)
                 ) {
                     Icon(
                         imageVector = Icons.Filled.Download,
@@ -793,7 +793,7 @@ fun AppUpdateDialog(
 
                 Text(
                     text = "Version ${updateInfo.latestVersionName}",
-                    color = CinematicRed,
+                    color = AccentPink,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -837,7 +837,7 @@ fun AppUpdateDialog(
                                 .fillMaxWidth()
                                 .height(8.dp)
                                 .clip(RoundedCornerShape(4.dp)),
-                            color = CinematicRed,
+                            color = AccentPink,
                             trackColor = Color(0xFF333338)
                         )
                         Spacer(modifier = Modifier.height(8.dp))
@@ -984,7 +984,7 @@ fun MainContent(viewModel: MovieViewModel) {
                 if (!showMusicShell && viewModel.playInfo == null && viewModel.playingDownloadedFile == null && !viewModel.isLiveTvPlaying) {
                     NavigationBar(
                         containerColor = ObsidianDark,
-                        tonalElevation = 8.dp
+                        tonalElevation = 0.dp
                     ) {
                         if (!isForceUpdateActive) {
                             NavigationBarItem(
@@ -993,9 +993,9 @@ fun MainContent(viewModel: MovieViewModel) {
                                 icon = { Icon(if (activeTab == "home") Icons.Filled.Home else Icons.Outlined.Home, contentDescription = "Home") },
                                 label = { Text("Home", fontSize = 11.sp) },
                                 colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = CinematicRed,
-                                    selectedTextColor = CinematicRed,
-                                    indicatorColor = ObsidianCard,
+                                    selectedIconColor = AccentPink,
+                                    selectedTextColor = AccentPink,
+                                    indicatorColor = SurfaceRaised,
                                     unselectedIconColor = TextSecondary,
                                     unselectedTextColor = TextSecondary
                                 ),
@@ -1007,8 +1007,8 @@ fun MainContent(viewModel: MovieViewModel) {
                                 icon = { Icon(if (activeTab == "search") Icons.Filled.Search else Icons.Outlined.Search, contentDescription = "Search") },
                                 label = { Text("Search", fontSize = 11.sp) },
                                 colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = CinematicRed,
-                                    selectedTextColor = CinematicRed,
+                                    selectedIconColor = AccentPink,
+                                    selectedTextColor = AccentPink,
                                     indicatorColor = ObsidianCard,
                                     unselectedIconColor = TextSecondary,
                                     unselectedTextColor = TextSecondary
@@ -1021,8 +1021,8 @@ fun MainContent(viewModel: MovieViewModel) {
                                 icon = { Icon(if (activeTab == "livetv") Icons.Filled.LiveTv else Icons.Outlined.LiveTv, contentDescription = "Live TV") },
                                 label = { Text("Live TV", fontSize = 11.sp) },
                                 colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = CinematicRed,
-                                    selectedTextColor = CinematicRed,
+                                    selectedIconColor = AccentPink,
+                                    selectedTextColor = AccentPink,
                                     indicatorColor = ObsidianCard,
                                     unselectedIconColor = TextSecondary,
                                     unselectedTextColor = TextSecondary
@@ -1037,8 +1037,8 @@ fun MainContent(viewModel: MovieViewModel) {
                             icon = { Icon(if (activeTab == "download") Icons.Filled.Download else Icons.Outlined.Download, contentDescription = "Download") },
                             label = { Text("Download", fontSize = 11.sp) },
                             colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = CinematicRed,
-                                selectedTextColor = CinematicRed,
+                                selectedIconColor = AccentPink,
+                                selectedTextColor = AccentPink,
                                 indicatorColor = ObsidianCard,
                                 unselectedIconColor = TextSecondary,
                                 unselectedTextColor = TextSecondary
@@ -1053,8 +1053,8 @@ fun MainContent(viewModel: MovieViewModel) {
                                 icon = { Icon(if (activeTab == "settings") Icons.Filled.Settings else Icons.Outlined.Settings, contentDescription = "Settings") },
                                 label = { Text("Settings", fontSize = 11.sp) },
                                 colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = CinematicRed,
-                                    selectedTextColor = CinematicRed,
+                                    selectedIconColor = AccentPink,
+                                    selectedTextColor = AccentPink,
                                     indicatorColor = ObsidianCard,
                                     unselectedIconColor = TextSecondary,
                                     unselectedTextColor = TextSecondary

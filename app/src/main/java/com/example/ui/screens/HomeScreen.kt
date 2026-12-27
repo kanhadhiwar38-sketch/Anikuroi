@@ -146,7 +146,7 @@ fun HomeScreen(viewModel: MovieViewModel) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(420.dp)
+                            .height(430.dp)
                     ) {
                         androidx.compose.foundation.pager.HorizontalPager(
                             state = pagerState,
@@ -270,7 +270,7 @@ fun HomeScreen(viewModel: MovieViewModel) {
                                         // Primary Play Button
                                         Button(
                                             onClick = { viewModel.selectSubject(heroMovie) },
-                                            colors = ButtonDefaults.buttonColors(containerColor = CinematicRed),
+                                            colors = ButtonDefaults.buttonColors(containerColor = AccentPink),
                                             shape = RoundedCornerShape(24.dp),
                                             contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp)
                                         ) {
@@ -363,12 +363,12 @@ fun HomeScreen(viewModel: MovieViewModel) {
                                     onClick = { viewModel.loadCategoryList(cat.first) },
                                     label = { Text(cat.second) },
                                     colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = CinematicRed,
+                                        selectedContainerColor = AccentPink,
                                         selectedLabelColor = Color.White,
-                                        containerColor = ObsidianCard,
+                                        containerColor = SurfaceRaised,
                                         labelColor = TextSecondary
                                     ),
-                                    border = null
+                                    border = BorderStroke(1.dp, if (viewModel.selectedCategoryTab == cat.first) AccentPink.copy(alpha = 0.55f) else SurfaceBorder)
                                 )
                             }
                         }
@@ -479,7 +479,7 @@ fun HomeScreen(viewModel: MovieViewModel) {
                             contentAlignment = Alignment.Center
                         ) {
                             CircularProgressIndicator(
-                                color = CinematicRed,
+                                color = AccentPink,
                                 modifier = Modifier.size(36.dp)
                             )
                         }
@@ -518,7 +518,7 @@ fun HomeScreen(viewModel: MovieViewModel) {
                             Spacer(modifier = Modifier.height(16.dp))
                             Button(
                                 onClick = { viewModel.refreshAllTabs(forceNetwork = true) },
-                                colors = ButtonDefaults.buttonColors(containerColor = CinematicRed),
+                                colors = ButtonDefaults.buttonColors(containerColor = AccentPink),
                                 shape = RoundedCornerShape(8.dp)
                             ) {
                                 Icon(Icons.Filled.Refresh, contentDescription = "Retry", modifier = Modifier.size(16.dp))
@@ -828,7 +828,7 @@ fun AllCatalogScreen(
                 Spacer(modifier = Modifier.width(10.dp))
                 CircularProgressIndicator(
                     modifier = Modifier.size(16.dp),
-                    color = CinematicRed,
+                    color = AccentPink,
                     strokeWidth = 2.dp
                 )
             }
@@ -907,7 +907,7 @@ fun AllCatalogScreen(
                     )
                     if (isLoadingCatalog && displayList.isEmpty()) {
                         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator(color = CinematicRed)
+                            CircularProgressIndicator(color = AccentPink)
                         }
                     } else if (displayList.isEmpty()) {
                         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -1195,7 +1195,7 @@ fun AllCatalogScreen(
                 contentAlignment = Alignment.TopCenter
             ) {
                 if (isLoadingCatalog) {
-                    CircularProgressIndicator(color = CinematicRed)
+                    CircularProgressIndicator(color = AccentPink)
                 } else {
                     Text("No anime found", color = TextSecondary, fontSize = 14.sp)
                 }
@@ -1231,7 +1231,7 @@ fun AllCatalogScreen(
                         ) {
                             CircularProgressIndicator(
                                 modifier = Modifier.size(24.dp),
-                                color = CinematicRed,
+                                color = AccentPink,
                                 strokeWidth = 2.dp
                             )
                         }
