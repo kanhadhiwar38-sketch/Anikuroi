@@ -983,8 +983,13 @@ fun MainContent(viewModel: MovieViewModel) {
             bottomBar = {
                 if (!showMusicShell && viewModel.playInfo == null && viewModel.playingDownloadedFile == null && !viewModel.isLiveTvPlaying) {
                     NavigationBar(
-                        containerColor = ObsidianDark,
-                        tonalElevation = 0.dp
+                        modifier = Modifier
+                            .padding(horizontal = 12.dp, vertical = 8.dp)
+                            .clip(RoundedCornerShape(24.dp))
+                            .border(1.dp, SurfaceBorder, RoundedCornerShape(24.dp)),
+                        containerColor = ObsidianCard,
+                        tonalElevation = 0.dp,
+                        windowInsets = NavigationBarDefaults.windowInsets
                     ) {
                         if (!isForceUpdateActive) {
                             NavigationBarItem(
@@ -995,7 +1000,7 @@ fun MainContent(viewModel: MovieViewModel) {
                                 colors = NavigationBarItemDefaults.colors(
                                     selectedIconColor = AccentPink,
                                     selectedTextColor = AccentPink,
-                                    indicatorColor = SurfaceRaised,
+                                    indicatorColor = Color(0xFF29202C),
                                     unselectedIconColor = TextSecondary,
                                     unselectedTextColor = TextSecondary
                                 ),
@@ -1009,7 +1014,7 @@ fun MainContent(viewModel: MovieViewModel) {
                                 colors = NavigationBarItemDefaults.colors(
                                     selectedIconColor = AccentPink,
                                     selectedTextColor = AccentPink,
-                                    indicatorColor = ObsidianCard,
+                                    indicatorColor = Color(0xFF29202C),
                                     unselectedIconColor = TextSecondary,
                                     unselectedTextColor = TextSecondary
                                 ),

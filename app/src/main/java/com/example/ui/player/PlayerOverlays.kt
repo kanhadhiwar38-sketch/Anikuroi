@@ -226,7 +226,7 @@ fun SeekPreviewPopup(
                     modifier = Modifier
                         .size(previewWidthDp, previewHeightDp)
                         .clip(RoundedCornerShape(8.dp))
-                        .background(Color(0xFF16161A))
+                        .background(ObsidianCard)
                         .border(1.5.dp, Color.White.copy(alpha = 0.9f), RoundedCornerShape(8.dp)),
                     contentAlignment = Alignment.Center
                 ) {
@@ -265,8 +265,8 @@ fun SeekPreviewPopup(
             // 2. Floating Time Badge Pill (YouTube/Netflix style)
             Box(
                 modifier = Modifier
-                    .background(Color.Black.copy(alpha = 0.90f), RoundedCornerShape(5.dp))
-                    .border(1.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(5.dp))
+                    .background(Color.Black.copy(alpha = 0.90f), RoundedCornerShape(10.dp))
+                    .border(1.dp, SurfaceBorder, RoundedCornerShape(5.dp))
                     .padding(horizontal = 8.dp, vertical = 3.dp)
             ) {
                 Text(
@@ -289,9 +289,9 @@ fun VideoProgressBar(
     onSeekingChanged: ((Boolean, Long, Float) -> Unit)? = null,
     enabled: Boolean = true,
     modifier: Modifier = Modifier,
-    activeColor: Color = Color(0xFFE50914),
+    activeColor: Color = AccentPink,
     inactiveColor: Color = Color.White.copy(alpha = 0.35f),
-    thumbColor: Color = Color(0xFFE50914),
+    thumbColor: Color = AccentPink,
     adBreakPositionsMs: List<Long> = emptyList()
 ) {
     val totalMs = maxOf(1L, durationMs)

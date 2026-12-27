@@ -29,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.border
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -220,40 +221,41 @@ fun DashboardShimmerScreen() {
 @Composable
 fun MovieGridItem(
     movie: MovieSubject,
-    modifier: Modifier = Modifier.width(110.dp),
+    modifier: Modifier = Modifier.width(116.dp),
     showRating: Boolean = false,
     titleMaxLines: Int = 1,
     onClick: () -> Unit
 ) {
     Column(
-        modifier = modifier
-            .clickable { onClick() }
+        modifier = modifier.clickable { onClick() },
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .aspectRatio(2f / 3f)
-                .clip(RoundedCornerShape(8.dp))
+                .aspectRatio(0.68f)
+                .clip(RoundedCornerShape(15.dp))
+                .background(ObsidianCard)
+                .border(1.dp, Color(0xFF292934), RoundedCornerShape(15.dp))
         ) {
-            val optimalPosterUrl = androidx.compose.runtime.remember(movie.poster) {
-                com.example.util.ImageOptimizer.getOptimalUrl(movie.poster, 360)
+            val posterUrl = remember(movie.poster) {
+                com.example.util.ImageOptimizer.getOptimalUrl(movie.poster, 420)
             }
-            val placeholderColor = androidx.compose.runtime.remember(movie.averageHue) {
+            val placeholderColor = remember(movie.averageHue) {
                 com.example.util.ImageOptimizer.parseAverageHue(movie.averageHue)
             }
-            val placeholderPainter = androidx.compose.runtime.remember(movie.blurHash, placeholderColor) {
-                com.example.util.ImageOptimizer.getBlurHashPainter(movie.blurHash, 20, 20)
+            val placeholderPainter = remember(movie.blurHash, placeholderColor) {
+                com.example.util.ImageOptimizer.getBlurHashPainter(movie.blurHash, 24, 24)
                     ?: androidx.compose.ui.graphics.painter.ColorPainter(placeholderColor)
             }
-
             AsyncImage(
                 model = coil.request.ImageRequest.Builder(LocalContext.current)
-                    .data(optimalPosterUrl)
-                    .memoryCacheKey(optimalPosterUrl)
-                    .diskCacheKey(optimalPosterUrl)
-                    .size(width = 330, height = 480)
+                    .data(posterUrl)
+                    .memoryCacheKey(posterUrl)
+                    .diskCacheKey(posterUrl)
+                    .size(width = 360, height = 520)
                     .precision(coil.size.Precision.INEXACT)
-                    .crossfade(false)
+                    .crossfade(true)
                     .build(),
                 contentDescription = movie.name,
                 contentScale = ContentScale.Crop,
@@ -261,13 +263,35 @@ fun MovieGridItem(
                 error = placeholderPainter,
                 modifier = Modifier.fillMaxSize()
             )
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .height(58.dp)
+                    .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xCC09090B))))
+            )
+            if (showRating && !movie.rating.isNullOrBlank()) {
+                Surface(
+                    modifier = Modifier.align(Alignment.TopEnd).padding(7.dp),
+                    color = Color(0xDD09090B),
+                    shape = RoundedCornerShape(9.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x55FFC66D))
+                ) {
+                    Text(
+                        text = "★ ${movie.rating}",
+                        color = AccentAmber,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)
+                    )
+                }
+            }
         }
-        Spacer(modifier = Modifier.height(6.dp))
         Text(
             text = movie.name,
-            fontSize = 13.sp,
-            lineHeight = 16.sp,
-            fontWeight = FontWeight.Medium,
+            fontSize = 12.sp,
+            lineHeight = 15.sp,
+            fontWeight = FontWeight.SemiBold,
             color = TextPrimary,
             maxLines = titleMaxLines,
             overflow = TextOverflow.Ellipsis
@@ -275,7 +299,8 @@ fun MovieGridItem(
         if (!movie.year.isNullOrBlank() && movie.year != "Not available") {
             Text(
                 text = movie.year,
-                fontSize = 11.sp,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Medium,
                 color = TextSecondary
             )
         }
