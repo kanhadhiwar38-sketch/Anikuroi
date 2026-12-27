@@ -201,6 +201,31 @@ fun HomeScreen(viewModel: MovieViewModel) {
                                         )
                                 )
 
+                                Surface(
+                                    modifier = Modifier
+                                        .align(Alignment.TopStart)
+                                        .padding(start = 18.dp, end = 18.dp, top = 42.dp),
+                                    color = Color(0x9909090B),
+                                    shape = RoundedCornerShape(18.dp),
+                                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f))
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 13.dp, vertical = 9.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(9.dp)
+                                    ) {
+                                        Image(
+                                            painter = safePainterResource(id = com.example.R.drawable.ic_launcher),
+                                            contentDescription = null,
+                                            modifier = Modifier.size(25.dp)
+                                        )
+                                        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                            Text("AniKuroi", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
+                                            Text("STREAM WITHOUT LIMITS", color = AccentLime, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
+                                        }
+                                    }
+                                }
+
                                 Column(
                                     modifier = Modifier
                                         .align(Alignment.BottomStart)
