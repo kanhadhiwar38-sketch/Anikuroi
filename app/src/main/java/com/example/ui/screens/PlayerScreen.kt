@@ -651,7 +651,7 @@ fun PlayerScreen(viewModel: MovieViewModel) {
         viewModel.playbackProgressMs = exoPlayer.currentPosition.coerceAtLeast(0L)
         viewModel.selectedStream = next
         playbackError = "$reason Switching to ${next.quality}…"
-        isRetryingStream = true
+        isRetryingStream = false
         android.util.Log.w("PlayerScreen", "MovieBox source fallback: ${next.quality}")
         return true
     }
