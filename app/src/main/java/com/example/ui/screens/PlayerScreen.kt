@@ -619,13 +619,41 @@ fun PlayerScreen(viewModel: MovieViewModel) {
     var streamRetryKey by remember { mutableStateOf<Any?>(viewModel.currentEpisode?.episodeId ?: rawUrl) }
     var streamRetryCount by remember { mutableStateOf(0) }
     var isRetryingStream by remember { mutableStateOf(false) }
+    var failedMovieBoxUrls by remember { mutableStateOf<Set<String>>(emptySet()) }
     // Bumps the media LaunchedEffect keys so a re-resolved (possibly identical) URL is rebuilt too
     var mediaRebuildTick by remember { mutableStateOf(0) }
 
-    // Reset retry allowance whenever a new episode/media source becomes active
+    val isMovieBoxPlayback = !viewModel.isCastle && !viewModel.isAniFam && !viewModel.isMxPlayer &&
+        !subject.id.startsWith("pikashow_", ignoreCase = true)
+
     LaunchedEffect(viewModel.currentEpisode?.episodeId, streamUrl) {
         streamRetryKey = viewModel.currentEpisode?.episodeId ?: streamUrl
         streamRetryCount = 0
+        failedMovieBoxUrls = emptySet()
+        playbackError = null
+    }
+
+    fun switchToNextMovieBoxSource(reason: String): Boolean {
+        if (!isMovieBoxPlayback) return false
+        val currentUrl = viewModel.selectedStream?.url.orEmpty()
+        val next = viewModel.playInfo?.streamList.orEmpty()
+            .filter { candidate ->
+                candidate.url.isNotBlank() && candidate.url != currentUrl &&
+                    candidate.url !in failedMovieBoxUrls &&
+                    !com.example.data.network.MovieBoxWebContract.isPlaceholderUrl(candidate.url) &&
+                    (candidate.url.startsWith("https://", true) || candidate.url.startsWith("http://", true))
+            }
+            .distinctBy { it.url }
+            .sortedByDescending { it.quality.filter(Char::isDigit).toIntOrNull() ?: 0 }
+            .firstOrNull()
+        if (next == null) return false
+        failedMovieBoxUrls = failedMovieBoxUrls + currentUrl
+        viewModel.playbackProgressMs = exoPlayer.currentPosition.coerceAtLeast(0L)
+        viewModel.selectedStream = next
+        playbackError = "$reason Switching to ${next.quality}…"
+        isRetryingStream = true
+        android.util.Log.w("PlayerScreen", "MovieBox source fallback: ${next.quality}")
+        return true
     }
 
     // Forward scrubs and seek gestures must pass every unshown scheduled marker first.
@@ -859,18 +887,23 @@ fun PlayerScreen(viewModel: MovieViewModel) {
     // Update stream and subtitle configuration
     LaunchedEffect(streamUrl, subtitleUrl, viewModel.currentEpisode?.episodeId, mediaRebuildTick) {
         if (streamUrl.isNotEmpty()) {
+            val isMovieBoxSource = isMovieBoxPlayback
             val defaultUa = when {
                 viewModel.isCastle || streamUrl.contains("fcxmb.com") -> "okhttp/4.9.0"
                 viewModel.isAniFam -> "okhttp/4.12.0"
-                else -> "MovieBoxPro/16.2.1 (Android 14; com.community.mbox.in)"
+                else -> com.example.data.network.MovieBoxWebContract.MEDIA_UA
             }
             val httpDataSourceFactory = androidx.media3.datasource.DefaultHttpDataSource.Factory()
                 .setUserAgent(defaultUa)
-                .setConnectTimeoutMs(15000)
-                .setReadTimeoutMs(20000)
+                .setConnectTimeoutMs(if (isMovieBoxSource) 8000 else 12000)
+                .setReadTimeoutMs(if (isMovieBoxSource) 12000 else 18000)
                 .setAllowCrossProtocolRedirects(true)
-            
+
             val requestHeaders = mutableMapOf<String, String>()
+            if (isMovieBoxSource) {
+                requestHeaders["Referer"] = "${com.example.data.network.MovieBoxWebContract.ORIGIN}/"
+                requestHeaders["Origin"] = com.example.data.network.MovieBoxWebContract.ORIGIN
+            }
             if (viewModel.isAniFam || streamUrl.contains("dramahot.top") || streamUrl.contains("zokoanime")) {
                 requestHeaders["Referer"] = "https://zokoanime.video/"
                 requestHeaders["Origin"] = "https://zokoanime.video"
@@ -946,7 +979,17 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                 }
             }
 
-            val mediaItemBuilder = MediaItem.Builder().setUri(Uri.parse(streamUrl))
+            val mediaUri = Uri.parse(streamUrl)
+            val mediaItemBuilder = MediaItem.Builder().setUri(mediaUri)
+            if (isMovieBoxSource) {
+                val mediaPath = mediaUri.path.orEmpty().lowercase()
+                val isHls = mediaPath.endsWith(".m3u8") ||
+                    mediaUri.toString().contains(".m3u8?", ignoreCase = true)
+                if (isHls) mediaItemBuilder.setMimeType(MimeTypes.APPLICATION_M3U8)
+                else if (mediaPath.endsWith(".mp4") || mediaUri.toString().contains(".mp4?", ignoreCase = true)) {
+                    mediaItemBuilder.setMimeType(MimeTypes.VIDEO_MP4)
+                }
+            }
             if (!subtitleUrl.isNullOrEmpty() && !subtitleUrl.startsWith("hls_text:")) {
                 val mimeType = if (subtitleUrl.endsWith(".vtt", ignoreCase = true)) {
                     MimeTypes.TEXT_VTT
@@ -1213,6 +1256,7 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                 viewModel.playbackProgressMs = failedPos
 
                 val retryKey = viewModel.currentEpisode?.episodeId ?: streamUrl
+                if (switchToNextMovieBoxSource("This MovieBox source failed.")) return
                 val allowed = retryKey == streamRetryKey && streamRetryCount < 1
                 if (allowed) {
                     streamRetryCount += 1
@@ -1237,6 +1281,20 @@ fun PlayerScreen(viewModel: MovieViewModel) {
         exoPlayer.addListener(listener)
         onDispose {
             exoPlayer.removeListener(listener)
+        }
+    }
+
+    // A CDN can stall without delivering onPlayerError. Bound that wait and switch source.
+    LaunchedEffect(streamUrl, isBuffering, viewModel.isPlaybackLoading) {
+        if (!isMovieBoxPlayback || !isBuffering || streamUrl.isBlank() ||
+            viewModel.isPlaybackLoading || isRetryingStream
+        ) return@LaunchedEffect
+        val stalledUrl = streamUrl
+        delay(22_000L)
+        if (isBuffering && streamUrl == stalledUrl && !viewModel.isPlaybackLoading) {
+            if (!switchToNextMovieBoxSource("The stream stalled for 22 seconds.")) {
+                playbackError = "MovieBox is not responding. Retry playback or open the source externally."
+            }
         }
     }
 
@@ -2182,7 +2240,8 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                             }
 
                             // Center Buffering Spinner
-                            if (streamUrl.isEmpty() || isBuffering || viewModel.isPlaybackLoading) {
+                            if (playbackError == null && viewModel.streamRefreshError == null &&
+                                (streamUrl.isEmpty() || isBuffering || viewModel.isPlaybackLoading)) {
                                 CircularProgressIndicator(
                                     color = AccentPink,
                                     modifier = Modifier
@@ -2537,7 +2596,8 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                             }
 
                             // Center Buffering Spinner (if loading)
-                            if (streamUrl.isEmpty() || isBuffering || viewModel.isPlaybackLoading) {
+                            if (playbackError == null && viewModel.streamRefreshError == null &&
+                                (streamUrl.isEmpty() || isBuffering || viewModel.isPlaybackLoading)) {
                                 CircularProgressIndicator(
                                     color = AccentPink,
                                     modifier = Modifier
@@ -2806,20 +2866,49 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                         modifier = Modifier.align(Alignment.Center)
                     )
                 }
-                // Playback error / stream refresh banner (kept above the spinner)
                 if (playbackError != null || viewModel.streamRefreshError != null) {
-                    Text(
-                        text = playbackError ?: viewModel.streamRefreshError ?: "",
-                        color = Color.White,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Medium,
+                    Column(
                         modifier = Modifier
                             .align(Alignment.Center)
                             .padding(horizontal = 24.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(Color.Black.copy(alpha = 0.75f))
-                            .padding(horizontal = 16.dp, vertical = 10.dp)
-                    )
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(Color(0xE609090B))
+                            .padding(horizontal = 18.dp, vertical = 16.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(
+                            text = playbackError ?: viewModel.streamRefreshError ?: "Playback failed.",
+                            color = Color.White,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                        )
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            TextButton(onClick = {
+                                playbackError = null
+                                viewModel.streamRefreshError = null
+                                val pos = exoPlayer.currentPosition.coerceAtLeast(0L)
+                                viewModel.retryCurrentStream(pos) { mediaRebuildTick += 1 }
+                            }) {
+                                Text("Retry", color = AccentPink, fontWeight = FontWeight.Bold)
+                            }
+                            if (streamUrl.startsWith("http", ignoreCase = true)) {
+                                TextButton(onClick = {
+                                    runCatching {
+                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(streamUrl)))
+                                    }.onFailure {
+                                        playbackError = "No external player is available for this source."
+                                    }
+                                }) {
+                                    Text("Open externally", color = Color.White)
+                                }
+                            }
+                        }
+                    }
                 }
         }
 
