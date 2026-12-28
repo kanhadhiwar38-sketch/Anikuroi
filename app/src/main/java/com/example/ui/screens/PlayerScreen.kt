@@ -1461,6 +1461,2883 @@ fun PlayerScreen(viewModel: MovieViewModel) {
     val activity = context as? android.app.Activity
     val isInPip = activity?.isInPictureInPictureMode ?: false
 
+    @Composable
+    fun PlayerControllerOverlay() {
+androidx.compose.animation.AnimatedVisibility(
+            visible = isControllerVisible && !isInPip,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier.fillMaxSize()
+        ) {
+            if (isFullscreen && isScreenLocked) {
+                // Locked Fullscreen Mode
+                Box(modifier = Modifier.fillMaxSize()) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.CenterStart)
+                            .padding(start = 24.dp)
+                            .size(52.dp)
+                            .clip(CircleShape)
+                            .background(Color.Black.copy(alpha = 0.65f))
+                            .border(1.dp, Color.White.copy(alpha = 0.35f), CircleShape)
+                            .clickable { isScreenLocked = false },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Lock,
+                            contentDescription = "Unlock Screen",
+                            tint = Color.White,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
+                }
+            } else if (isFullscreen) {
+                // Fullscreen Controls Overlay (Matches Reference Image 3)
+                Box(modifier = Modifier.fillMaxSize()) {
+                    // Top Bar: Back, Title + Episode Subtitle, Night Mode, Lock, HW Badge, Settings
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .align(Alignment.TopStart)
+                            .background(
+                                Brush.verticalGradient(
+                                    colors = listOf(Color.Black.copy(alpha = 0.8f), Color.Transparent)
+                                )
+                            )
+                            .statusBarsPadding()
+                            .clickable(enabled = false) {}
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f, fill = false)
+                        ) {
+                            IconButton(onClick = {
+                                val activity = context as? android.app.Activity
+                                if (!subject.isTvShow) {
+                                    viewModel.playInfo = null
+                                    activity?.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                                    activity?.window?.decorView?.systemUiVisibility = android.view.View.SYSTEM_UI_FLAG_VISIBLE
+                                } else {
+                                    activity?.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                                    activity?.window?.decorView?.systemUiVisibility = android.view.View.SYSTEM_UI_FLAG_VISIBLE
+                                }
+                            }) {
+                                Icon(
+                                    imageVector = Icons.Filled.ArrowBack,
+                                    contentDescription = "Exit Fullscreen",
+                                    tint = Color.White
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Column {
+                                Text(
+                                    text = subject.name,
+                                    color = Color.White,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                val epSub = if (subject.isTvShow) {
+                                    viewModel.currentEpisode?.let { ep ->
+                                        "${ep.episodeNumber}. ${ep.title.ifEmpty { "E${ep.episodeNumber}" }}"
+                                    } ?: "Season ${viewModel.selectedSeason}"
+                                } else null
+                                if (epSub != null) {
+                                    Text(
+                                        text = epSub,
+                                        color = Color.White.copy(alpha = 0.7f),
+                                        fontSize = 11.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            // Cast to TV button
+                            IconButton(onClick = {
+                                if (castButtonRef != null) {
+                                    castButtonRef?.performClick()
+                                } else {
+                                    Toast.makeText(context, "Searching for Cast devices...", Toast.LENGTH_SHORT).show()
+                                }
+                            }) {
+                                Icon(
+                                    imageVector = if (isCastConnected) Icons.Filled.CastConnected else Icons.Filled.Cast,
+                                    contentDescription = "Cast to TV",
+                                    tint = if (isCastConnected) Color(0xFF10B981) else Color.White,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+
+                            // Night mode / Screen Dim
+                            IconButton(onClick = { isNightMode = !isNightMode }) {
+                                Icon(
+                                    imageVector = Icons.Filled.Bedtime,
+                                    contentDescription = "Night Mode",
+                                    tint = if (isNightMode) Color(0xFFFBBF24) else Color.White,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+
+                            // Lock Screen Controls
+                            IconButton(onClick = { isScreenLocked = true }) {
+                                Icon(
+                                    imageVector = Icons.Filled.LockOpen,
+                                    contentDescription = "Lock Screen",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+
+                            // HW / SW Decoder Badge Toggle
+                            Surface(
+                                shape = RoundedCornerShape(4.dp),
+                                color = if (isHardwareDecoder) Color.White.copy(alpha = 0.18f) else AccentPink.copy(alpha = 0.35f),
+                                border = BorderStroke(1.dp, if (isHardwareDecoder) Color.White.copy(alpha = 0.35f) else AccentPink),
+                                modifier = Modifier
+                                    .padding(horizontal = 4.dp)
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .clickable {
+                                        isHardwareDecoder = !isHardwareDecoder
+                                        val modeName = if (isHardwareDecoder) "Hardware Decoder (HW)" else "Software Decoder (SW)"
+                                        Toast.makeText(context, modeName, Toast.LENGTH_SHORT).show()
+                                    }
+                            ) {
+                                Text(
+                                    text = if (isHardwareDecoder) "HW" else "SW",
+                                    color = Color.White,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    // Center Controls: Rewind 10s, Large Play/Pause, Forward 10s
+                    Row(
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .clickable(enabled = false) {},
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(48.dp)
+                    ) {
+                        // -10s
+                        Box(
+                            modifier = Modifier
+                                .size(52.dp)
+                                .clip(CircleShape)
+                                .background(Color.Black.copy(alpha = 0.45f))
+                                .clickable {
+                                    val target = (exoPlayer.currentPosition - 10000L).coerceAtLeast(0L)
+                                    exoPlayer.seekTo(target)
+                                    currentProgressMs = target
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Replay10,
+                                contentDescription = "Rewind 10s",
+                                tint = Color.White,
+                                modifier = Modifier.size(32.dp)
+                            )
+                        }
+
+                        // Center Play / Pause (Large)
+                        Box(
+                            modifier = Modifier
+                                .size(68.dp)
+                                .clip(CircleShape)
+                                .background(Color.White.copy(alpha = 0.28f))
+                                .clickable {
+                                    if (exoPlayer.isPlaying) {
+                                        exoPlayer.pause()
+                                        viewModel.isPlaying = false
+                                    } else {
+                                        exoPlayer.play()
+                                        viewModel.isPlaying = true
+                                    }
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = if (viewModel.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                                contentDescription = "Play/Pause",
+                                tint = Color.White,
+                                modifier = Modifier.size(42.dp)
+                            )
+                        }
+
+                        // +10s
+                        Box(
+                            modifier = Modifier
+                                .size(52.dp)
+                                .clip(CircleShape)
+                                .background(Color.Black.copy(alpha = 0.45f))
+                                .clickable {
+                                    val target = (exoPlayer.currentPosition + 10000L).coerceAtMost(durationMs)
+                                     seekAcrossAdBreaks(target)
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Forward10,
+                                contentDescription = "Forward 10s",
+                                tint = Color.White,
+                                modifier = Modifier.size(32.dp)
+                            )
+                        }
+                    }
+
+                    // Center Buffering Spinner
+                    if (playbackError == null && viewModel.streamRefreshError == null &&
+                        (streamUrl.isEmpty() || isBuffering || viewModel.isPlaybackLoading)) {
+                        CircularProgressIndicator(
+                            color = AccentPink,
+                            modifier = Modifier
+                                .align(Alignment.Center)
+                                .size(52.dp)
+                        )
+                    }
+
+                    // Floating "Next Episode" Button based on user timing preference
+                    val playerPrefs = remember { com.example.data.preferences.PreferencesManager(context) }
+                    val remainingMs = durationMs - currentProgressMs
+                    val isTvShow = subject.isTvShow || viewModel.episodesList.isNotEmpty()
+                    val currentEp = viewModel.currentEpisode
+                    val hasNextEp = remember(currentEp, viewModel.episodesList) {
+                        if (currentEp != null) {
+                            val idx = viewModel.episodesList.indexOfFirst { it.episodeNumber == currentEp.episodeNumber }
+                            idx != -1 && idx < viewModel.episodesList.size - 1
+                        } else false
+                    }
+                    val nextEpThresholdMs = when (playerPrefs.nextEpisodeTimingMode) {
+                        "from_start" -> Long.MAX_VALUE
+                        "custom" -> playerPrefs.nextEpisodeCustomMinutes.coerceIn(1, 30) * 60_000L
+                        else -> 300_000L
+                    }
+                    val shouldShowNextEp = isTvShow && hasNextEp && durationMs > 0 &&
+                        (playerPrefs.nextEpisodeTimingMode == "from_start" || remainingMs in 1L..nextEpThresholdMs)
+
+                    if (shouldShowNextEp) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .padding(end = 24.dp, bottom = 96.dp)
+                                .clip(RoundedCornerShape(24.dp))
+                                .background(Color.Black.copy(alpha = 0.85f))
+                                .border(1.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(24.dp))
+                                .clickable { viewModel.playNextEpisode() }
+                                .padding(horizontal = 18.dp, vertical = 10.dp)
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = "Next Episode",
+                                    color = Color.White,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Icon(
+                                    imageVector = Icons.Filled.SkipNext,
+                                    contentDescription = "Next Episode",
+                                    tint = AccentPink,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    // Bottom Controls: Scrub Bar + Quick Actions Bar
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .align(Alignment.BottomStart)
+                            .background(
+                                Brush.verticalGradient(
+                                    colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.9f))
+                                )
+                            )
+                            .navigationBarsPadding()
+                            .clickable(enabled = false) {}
+                            .padding(bottom = 6.dp)
+                    ) {
+                        // Floating Seek Preview Popup
+                        androidx.compose.animation.AnimatedVisibility(
+                            visible = isSeeking,
+                            enter = fadeIn(tween(120)) + scaleIn(tween(120)),
+                            exit = fadeOut(tween(120))
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 24.dp),
+                                verticalAlignment = Alignment.Bottom
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 16.dp)
+                                ) {
+                                    SeekPreviewPopup(
+                                        seekMs = seekPositionMs,
+                                        fraction = seekFraction,
+                                        previewPlayer = previewPlayer
+                                    )
+                                }
+                            }
+                        }
+
+                        // Timeline Row: Time Left, Slider, Duration Right
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 20.dp, vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = formatTime(if (isSeeking) seekPositionMs else currentProgressMs),
+                                color = Color.White,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+
+                            VideoProgressBar(
+                                currentPositionMs = if (isSeeking) seekPositionMs else currentProgressMs,
+                                durationMs = durationMs,
+                                adBreakPositionsMs = adBreakPositionsMs,
+                                onSeek = { seekPositionMs = it },
+                                onSeekFinished = { targetMs ->
+                                    lastSeekFinishedTime = System.currentTimeMillis()
+                                    currentProgressMs = targetMs
+                                    seekAcrossAdBreaks(targetMs)
+                                },
+                                onSeekingChanged = { seeking, ms, frac ->
+                                    isSeeking = seeking
+                                    if (seeking) isControllerVisible = true
+                                    seekPositionMs = ms
+                                    seekFraction = frac
+                                },
+                                enabled = !isAdBreakSequenceActive && preRollCompletedSessionKey == adSessionKey,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(horizontal = 12.dp)
+                            )
+
+                            Text(
+                                text = formatTime(durationMs),
+                                color = Color.White.copy(alpha = 0.8f),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+
+                        // Fullscreen Quick Actions Row (Audio, Subtitle, Speed, PIP, Quality, Fit, Episodes)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceEvenly
+                        ) {
+                            // 1. Audio
+                            val audioLabel = viewModel.selectedResource?.name?.replace("dub", "", ignoreCase = true)?.trim()?.takeIf { it.isNotEmpty() } ?: "Auto"
+                            FullscreenQuickActionButton(
+                                icon = Icons.Filled.GraphicEq,
+                                label = audioLabel,
+                                onClick = { activeSheet = "language" }
+                            )
+
+                            // 2. Subtitle
+                            val subLabel = viewModel.selectedSubtitle?.language?.take(6) ?: "None"
+                            FullscreenQuickActionButton(
+                                icon = Icons.Filled.Subtitles,
+                                label = subLabel,
+                                onClick = { activeSheet = "subtitle" }
+                            )
+
+                            // 3. Playback Speed
+                            val currentSpeed = exoPlayer.playbackParameters.speed
+                            val speedLabel = if (currentSpeed == 1.0f) "1.0x" else "${currentSpeed}x"
+                            FullscreenQuickActionButton(
+                                icon = Icons.Filled.Speed,
+                                label = speedLabel,
+                                onClick = { activeSheet = "speed" }
+                            )
+
+                            // 4. PIP
+                            FullscreenQuickActionButton(
+                                icon = Icons.Filled.PictureInPictureAlt,
+                                label = "PIP",
+                                onClick = {
+                                    val activity = context as? android.app.Activity
+                                    if (activity != null && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                                        activity.enterPictureInPictureMode(
+                                            android.app.PictureInPictureParams.Builder().build()
+                                        )
+                                    }
+                                }
+                            )
+
+                            // 5. Video Quality
+                            val qName = viewModel.selectedStream?.quality?.takeIf { it.isNotEmpty() } ?: "Auto"
+                            FullscreenQuickActionButton(
+                                badge = if (qName.contains("1080") || qName.contains("4k", ignoreCase = true)) "HD" else "SD",
+                                label = qName,
+                                onClick = { activeSheet = "quality" }
+                            )
+
+                            // 6. Fit / Aspect Ratio
+                            val fitText = when (currentResizeMode) {
+                                androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM -> "Zoom"
+                                androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FILL -> "Stretch"
+                                else -> "Fit"
+                            }
+                            FullscreenQuickActionButton(
+                                icon = Icons.Filled.AspectRatio,
+                                label = fitText,
+                                onClick = {
+                                    currentResizeMode = when (currentResizeMode) {
+                                        androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT -> androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                                        androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM -> androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FILL
+                                        else -> androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
+                                    }
+                                    mainPlayerViewRef?.resizeMode = currentResizeMode
+                                }
+                            )
+
+                            // 7. Episodes Button
+                            if (subject.isTvShow || viewModel.episodesList.isNotEmpty()) {
+                                FullscreenQuickActionButton(
+                                    icon = Icons.AutoMirrored.Filled.PlaylistPlay,
+                                    label = "Episodes",
+                                    onClick = { activeSheet = "episodes" }
+                                )
+                            }
+                        }
+                    }
+                }
+            } else {
+                // Portrait Mode Controller
+                Box(modifier = Modifier.fillMaxSize()) {
+                    // Top Bar: Back button on the left, Settings gear on the right
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .align(Alignment.TopStart)
+                            .background(
+                                Brush.verticalGradient(
+                                    colors = listOf(Color.Black.copy(alpha = 0.5f), Color.Transparent)
+                                )
+                            )
+                            .statusBarsPadding()
+                            .clickable(enabled = false) {} // block click-through
+                            .padding(horizontal = 8.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        if (viewModel.activeW2GRoom == null) {
+                            IconButton(onClick = {
+                                if (viewModel.activeW2GRoom != null) {
+                                    viewModel.leaveActiveW2GRoom()
+                                    viewModel.selectedSubject = null
+                                }
+                                viewModel.playInfo = null
+                                val activity = context as? android.app.Activity
+                                if (activity != null) {
+                                    activity.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                                    activity.window.decorView.systemUiVisibility = android.view.View.SYSTEM_UI_FLAG_VISIBLE
+                                }
+                            }) {
+                                Icon(
+                                    Icons.Filled.ArrowBack,
+                                    contentDescription = "Close Player",
+                                    tint = Color.White
+                                )
+                            }
+                        } else {
+                            Spacer(modifier = Modifier.size(36.dp))
+                        }
+                        
+                        // Top Right Icons: Sync with host, Download, Settings
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (viewModel.isAniFam && viewModel.activeW2GRoom != null && !viewModel.isHostingW2G && viewModel.isGuestWatchingOnOwn) {
+                                Surface(
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = Color(0xFFEF4444),
+                                    modifier = Modifier
+                                        .padding(end = 8.dp)
+                                        .clip(RoundedCornerShape(16.dp))
+                                        .clickable {
+                                            viewModel.isGuestWatchingOnOwn = false
+                                            val state = viewModel.activeW2GRoom?.state
+                                            val targetPosMs = (state?.positionSeconds ?: 0) * 1000L
+                                            val hostPlaying = state?.playing == true
+                                            seekAcrossAdBreaks(
+                                                targetPosMs,
+                                                afterSeek = {
+                                                    exoPlayer.playWhenReady = hostPlaying
+                                                    viewModel.isPlaying = hostPlaying
+                                                },
+                                                resumeAfterSequence = hostPlaying
+                                            )
+                                        }
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.Refresh,
+                                            contentDescription = "Sync with host",
+                                            tint = Color.White,
+                                            modifier = Modifier.size(13.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text(
+                                            text = "Sync with host",
+                                            color = Color.White,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
+                            }
+
+                            if (viewModel.activeW2GRoom == null) {
+                                IconButton(onClick = {
+                                    if (castButtonRef != null) {
+                                        castButtonRef?.performClick()
+                                    } else {
+                                        Toast.makeText(context, "Searching for Cast devices...", Toast.LENGTH_SHORT).show()
+                                    }
+                                }) {
+                                    Icon(
+                                        imageVector = if (isCastConnected) Icons.Filled.CastConnected else Icons.Filled.Cast,
+                                        contentDescription = "Cast to TV",
+                                        tint = if (isCastConnected) Color(0xFF10B981) else Color.White,
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                }
+
+                                IconButton(onClick = {
+                                    showPlayerDownloadQualitySheet = true
+                                }) {
+                                    Icon(
+                                        Icons.Filled.Download,
+                                        contentDescription = "Download Video",
+                                        tint = Color.White
+                                    )
+                                }
+                            }
+                            
+                            if (viewModel.activeW2GRoom == null) {
+                                IconButton(onClick = {
+                                    activeSheet = "player_settings"
+                                }) {
+                                    Icon(
+                                        Icons.Filled.Settings,
+                                        contentDescription = "Player Settings",
+                                        tint = Color.White
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // Center Buffering Spinner (if loading)
+                    if (playbackError == null && viewModel.streamRefreshError == null &&
+                        (streamUrl.isEmpty() || isBuffering || viewModel.isPlaybackLoading)) {
+                        CircularProgressIndicator(
+                            color = AccentPink,
+                            modifier = Modifier
+                                .align(Alignment.Center)
+                                .size(48.dp)
+                        )
+                    }
+
+                    // Bottom Controls: Floating Seek Preview + Controls Row
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .align(Alignment.BottomStart)
+                            .background(
+                                Brush.verticalGradient(
+                                    colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.7f))
+                                )
+                            )
+                            .clickable(enabled = false) {} // block click-through
+                    ) {
+                        // Floating Seek Preview Popup
+                        androidx.compose.animation.AnimatedVisibility(
+                            visible = isSeeking,
+                            enter = fadeIn(tween(120)) + scaleIn(tween(120)),
+                            exit = fadeOut(tween(120))
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp),
+                                verticalAlignment = Alignment.Bottom
+                            ) {
+                                Spacer(modifier = Modifier.size(32.dp))
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .padding(horizontal = 8.dp)
+                                ) {
+                                    SeekPreviewPopup(
+                                        seekMs = seekPositionMs,
+                                        fraction = seekFraction,
+                                        previewPlayer = previewPlayer
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(120.dp))
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            // Play/Pause Button
+                            IconButton(
+                                onClick = {
+                                    if (viewModel.isAniFam && viewModel.activeW2GRoom != null && !viewModel.isHostingW2G) {
+                                        viewModel.isGuestWatchingOnOwn = true
+                                    }
+                                    if (exoPlayer.isPlaying) {
+                                        exoPlayer.pause()
+                                        viewModel.isPlaying = false
+                                        if (viewModel.isAniFam && viewModel.activeW2GRoom != null && viewModel.isHostingW2G) {
+                                            val posSec = (exoPlayer.currentPosition / 1000).toInt().coerceAtLeast(0)
+                                            viewModel.syncW2GPlayback("pause", posSec)
+                                        }
+                                    } else {
+                                        exoPlayer.play()
+                                        viewModel.isPlaying = true
+                                        if (viewModel.isAniFam && viewModel.activeW2GRoom != null && viewModel.isHostingW2G) {
+                                            val posSec = (exoPlayer.currentPosition / 1000).toInt().coerceAtLeast(0)
+                                            viewModel.syncW2GPlayback("play", posSec)
+                                        }
+                                    }
+                                },
+                                modifier = Modifier.size(32.dp)
+                            ) {
+                                Icon(
+                                    if (viewModel.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                                    contentDescription = "Play/Pause",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(24.dp)
+                                )
+                            }
+
+                            // Video Progress Bar
+                            VideoProgressBar(
+                                currentPositionMs = if (isSeeking) seekPositionMs else currentProgressMs,
+                                durationMs = durationMs,
+                                adBreakPositionsMs = adBreakPositionsMs,
+                                onSeek = { seekPositionMs = it },
+                                onSeekFinished = { targetMs ->
+                                    lastSeekFinishedTime = System.currentTimeMillis()
+                                    currentProgressMs = targetMs
+                                    if (viewModel.isAniFam && viewModel.activeW2GRoom != null && !viewModel.isHostingW2G) {
+                                        viewModel.isGuestWatchingOnOwn = true
+                                    }
+                                    seekAcrossAdBreaks(
+                                        targetMs,
+                                        afterSeek = {
+                                            if (viewModel.isAniFam && viewModel.activeW2GRoom != null && viewModel.isHostingW2G) {
+                                                val posSec = (targetMs / 1000).toInt().coerceAtLeast(0)
+                                                viewModel.syncW2GPlayback("seek", posSec)
+                                            }
+                                        }
+                                    )
+                                },
+                                onSeekingChanged = { seeking, ms, frac ->
+                                    isSeeking = seeking
+                                    if (seeking) {
+                                        isControllerVisible = true
+                                    }
+                                    seekPositionMs = ms
+                                    seekFraction = frac
+                                },
+                                enabled = !isAdBreakSequenceActive && preRollCompletedSessionKey == adSessionKey,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(horizontal = 8.dp)
+                            )
+
+                            // Position / Duration text
+                            Text(
+                                text = "${formatTime(if (isSeeking) seekPositionMs else currentProgressMs)}/${formatTime(durationMs)}",
+                                color = Color.White,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+
+                            Spacer(modifier = Modifier.width(12.dp))
+
+                            // PIP Button
+                            IconButton(
+                                onClick = {
+                                    val activity = context as? android.app.Activity
+                                    if (activity != null) {
+                                        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                                            activity.enterPictureInPictureMode(
+                                                android.app.PictureInPictureParams.Builder().build()
+                                            )
+                                        }
+                                    }
+                                },
+                                modifier = Modifier.size(32.dp)
+                            ) {
+                                Icon(
+                                    Icons.Filled.PictureInPicture,
+                                    contentDescription = "PiP Mode",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.width(8.dp))
+
+                            // Fullscreen Toggle Button
+                            IconButton(
+                                onClick = {
+                                    val activity = context as? android.app.Activity
+                                    if (activity != null) {
+                                        activity.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+                                        activity.window.decorView.systemUiVisibility = (
+                                            android.view.View.SYSTEM_UI_FLAG_FULLSCREEN
+                                            or android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                                            or android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                                        )
+                                    }
+                                },
+                                modifier = Modifier.size(32.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Fullscreen,
+                                    contentDescription = "Toggle Fullscreen",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+                        }
+                        if (!isFullscreen && AniKuroiAdConfig.ADS_ENABLED) {
+                            UnityBannerAdSlot()
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Composable
+    fun PlayerPortraitDetailsPanel() {
+if (!isFullscreen && !isInPip) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .weight(1f)
+    ) {
+        if (activeSheet != null) {
+            // Player Controller Panels (Subtitles, Dubs & Resolutions)
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(ObsidianDark)
+                    .navigationBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 16.dp)
+                    .verticalScroll(rememberScrollState())
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    // Header row
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = when (activeSheet) {
+                                "player_settings" -> "Playback Settings"
+                                "language" -> "Select language"
+                                "season" -> "${viewModel.seasonsList.size} seasons"
+                                "subtitle" -> "Select subtitle"
+                                "quality" -> "Select quality"
+                                "speed" -> "Playback speed"
+                                "episodes" -> "All episodes"
+                                else -> ""
+                            },
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFFE2E8F0)
+                        )
+                        IconButton(onClick = { activeSheet = null }) {
+                            Icon(Icons.Filled.Close, contentDescription = "Close", tint = Color(0xFF94A3B8))
+                        }
+                    }
+                    
+                    HorizontalDivider(
+                        modifier = Modifier.padding(vertical = 12.dp),
+                        color = Color.Gray.copy(alpha = 0.2f)
+                    )
+                    
+                    if (activeSheet == "player_settings") {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            // 0. Cast to TV
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { castButtonRef?.performClick() }
+                                    .padding(vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(
+                                        imageVector = if (isCastConnected) Icons.Filled.CastConnected else Icons.Filled.Cast,
+                                        contentDescription = null,
+                                        tint = if (isCastConnected) Color(0xFF10B981) else Color.White,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(16.dp))
+                                    Text("Cast to TV", color = Color.White, fontSize = 14.sp)
+                                }
+                                Text(
+                                    text = if (isCastConnected) "Connected (Playing on TV)" else "Not connected",
+                                    color = if (isCastConnected) Color(0xFF10B981) else AccentPink,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+
+                            // 1. Audio Dub Language
+                            val currentDub = viewModel.selectedResource?.name ?: if (viewModel.isAniFam) "Sub" else "Original"
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { activeSheet = "language" }
+                                    .padding(vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Filled.VolumeUp, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+                                    Spacer(modifier = Modifier.width(16.dp))
+                                    Text(if (viewModel.isAniFam) "Audio / Track" else "Audio Dub Language", color = Color.White, fontSize = 14.sp)
+                                }
+                                Text(currentDub, color = AccentPink, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                            }
+
+                            // 2. Subtitles
+                            val currentSub = viewModel.selectedSubtitle?.language ?: "Off"
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { activeSheet = "subtitle" }
+                                    .padding(vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Filled.ClosedCaption, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+                                    Spacer(modifier = Modifier.width(16.dp))
+                                    Text("Subtitles", color = Color.White, fontSize = 14.sp)
+                                }
+                                Text(currentSub, color = AccentPink, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                            }
+
+                            // 3. Playback Speed
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { activeSheet = "speed" }
+                                    .padding(vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Filled.Speed, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+                                    Spacer(modifier = Modifier.width(16.dp))
+                                    Text("Playback Speed", color = Color.White, fontSize = 14.sp)
+                                }
+                                Text("${selectedSpeed}x", color = AccentPink, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                            }
+
+                            // 4. Video Quality
+                            val currentQuality = viewModel.selectedStream?.quality ?: "Auto"
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { activeSheet = "quality" }
+                                    .padding(vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Filled.Settings, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+                                    Spacer(modifier = Modifier.width(16.dp))
+                                    Text("Video Quality", color = Color.White, fontSize = 14.sp)
+                                }
+                                Text(currentQuality, color = AccentPink, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                            }
+
+                            // 5. Episodes List
+                            if (subject.isTvShow) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable { activeSheet = "episodes" }
+                                        .padding(vertical = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(Icons.Filled.MenuBook, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+                                        Spacer(modifier = Modifier.width(16.dp))
+                                        Text("Episodes List", color = Color.White, fontSize = 14.sp)
+                                    }
+                                    Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = Color.Gray, modifier = Modifier.size(20.dp))
+                                }
+                            }
+                        }
+                    } else {
+                        val itemsList = when (activeSheet) {
+                            "language" -> effectiveDetectors.ifEmpty { subject.resourceDetectors }
+                            "season" -> viewModel.seasonsList
+                            "subtitle" -> listOf("None") + playInfo.subTitleList.map { it.language }
+                            "quality" -> playInfo.streamList
+                            "speed" -> listOf("0.5x", "0.75x", "1.0x (Normal)", "1.25x", "1.5x", "2.0x")
+                            "episodes" -> viewModel.episodesList
+                            else -> emptyList()
+                        }
+                        
+                        val cols = if (activeSheet == "episodes") 4 else 2
+                        val chunked = itemsList.chunked(cols)
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            chunked.forEach { rowItems ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    rowItems.forEach { item ->
+                                        val isSelected = when (activeSheet) {
+                                            "language" -> viewModel.selectedResource == item
+                                            "season" -> viewModel.selectedSeason == item
+                                            "subtitle" -> if (item == "None") viewModel.selectedSubtitle == null else viewModel.selectedSubtitle?.language == item
+                                            "quality" -> viewModel.selectedStream?.quality == (item as com.example.data.model.StreamItem).quality
+                                            "speed" -> {
+                                                val currentSpeed = exoPlayer.playbackParameters.speed
+                                                val itemSpeed = when (item as String) {
+                                                    "0.5x" -> 0.5f
+                                                    "0.75x" -> 0.75f
+                                                    "1.0x (Normal)" -> 1.0f
+                                                    "1.25x" -> 1.25f
+                                                    "1.5x" -> 1.5f
+                                                    "2.0x" -> 2.0f
+                                                    else -> 1.0f
+                                                }
+                                                Math.abs(currentSpeed - itemSpeed) < 0.05f
+                                            }
+                                            "episodes" -> viewModel.currentEpisode?.episodeId == (item as com.example.data.model.Episode).episodeId
+                                            else -> false
+                                        }
+                                        
+                                        Button(
+                                            onClick = {
+                                                when (activeSheet) {
+                                                    "language" -> viewModel.selectLanguageResource(item as com.example.data.model.ResourceDetector)
+                                                    "season" -> viewModel.loadEpisodesForSeason(item as Int)
+                                                    "subtitle" -> {
+                                                        if (item == "None") {
+                                                            viewModel.selectedSubtitle = null
+                                                        } else {
+                                                            val found = playInfo.subTitleList.find { it.language == item }
+                                                            if (found != null) viewModel.selectedSubtitle = found
+                                                        }
+                                                    }
+                                                    "quality" -> {
+                                                        val prevPos = exoPlayer.currentPosition
+                                                        if (prevPos > 0) {
+                                                            viewModel.playbackProgressMs = prevPos
+                                                        }
+                                                        val streamItem = item as com.example.data.model.StreamItem
+                                                        viewModel.selectedStream = streamItem
+                                                        viewModel.setDefaultStreamQualityPref(streamItem.quality)
+                                                        android.widget.Toast.makeText(context, "Quality: ${streamItem.quality}", android.widget.Toast.LENGTH_SHORT).show()
+                                                    }
+                                                    "speed" -> {
+                                                        val speedVal = when (item as String) {
+                                                            "0.5x" -> 0.5f
+                                                            "0.75x" -> 0.75f
+                                                            "1.0x (Normal)" -> 1.0f
+                                                            "1.25x" -> 1.25f
+                                                            "1.5x" -> 1.5f
+                                                            "2.0x" -> 2.0f
+                                                            else -> 1.0f
+                                                        }
+                                                        selectedSpeed = speedVal
+                                                    }
+                                                    "episodes" -> {
+                                                        viewModel.selectEpisode(item as com.example.data.model.Episode)
+                                                    }
+                                                }
+                                                activeSheet = null
+                                            },
+                                            colors = ButtonDefaults.buttonColors(
+                                                containerColor = if (isSelected) Color(0xFF115E59) else Color(0xFF2D2D30)
+                                            ),
+                                            shape = RoundedCornerShape(8.dp),
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .height(48.dp)
+                                        ) {
+                                            Text(
+                                                text = when (activeSheet) {
+                                                    "language" -> (item as com.example.data.model.ResourceDetector).name
+                                                    "season" -> "Season ${(item as Int).toString().padStart(2, '0')}"
+                                                    "subtitle" -> item as String
+                                                    "quality" -> (item as com.example.data.model.StreamItem).quality
+                                                    "speed" -> item as String
+                                                    "episodes" -> (item as com.example.data.model.Episode).episodeNumber.toString().padStart(2, '0')
+                                                    else -> ""
+                                                },
+                                                color = if (isSelected) Color(0xFF2DD4BF) else Color.White,
+                                                fontSize = 13.sp,
+                                                fontWeight = FontWeight.Medium
+                                            )
+                                        }
+                                    }
+                                    if (rowItems.size < cols) {
+                                        Spacer(modifier = Modifier.weight((cols - rowItems.size).toFloat()))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        } else if (viewModel.isAniFam && viewModel.activeW2GRoom != null) {
+            // Dedicated W2G Watch Party Screen (matches image 2)
+            W2GPartyPlayerBottomView(
+                room = viewModel.activeW2GRoom!!,
+                viewModel = viewModel,
+                context = context,
+                onSyncWithHost = {
+                    viewModel.isGuestWatchingOnOwn = false
+                    val state = viewModel.activeW2GRoom?.state
+                    val targetPosMs = (state?.positionSeconds ?: 0) * 1000L
+                    val hostPlaying = state?.playing == true
+                    seekAcrossAdBreaks(
+                        targetPosMs,
+                        afterSeek = {
+                            exoPlayer.playWhenReady = hostPlaying
+                            viewModel.isPlaying = hostPlaying
+                        },
+                        resumeAfterSequence = hostPlaying
+                    )
+                }
+            )
+        } else {
+            // Normal Portrait Details & Episodes Section
+            val isFavWatch by viewModel.isFavoriteFlow(subject.id).collectAsState(false)
+            var isDescExpanded by remember(subject.id) { mutableStateOf(false) }
+            var isDescOverflowing by remember(subject.id) { mutableStateOf(false) }
+
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(ObsidianDark)
+                    .navigationBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 16.dp)
+                    .verticalScroll(rememberScrollState())
+            ) {
+                var showInfoExpanded by remember(subject.id) { mutableStateOf(false) }
+                var showAllEpisodesGrid by remember(subject.id, viewModel.selectedSeason) { mutableStateOf(false) }
+                BackHandler(enabled = showInfoExpanded || showAllEpisodesGrid) {
+                    when {
+                        showInfoExpanded -> showInfoExpanded = false
+                        showAllEpisodesGrid -> showAllEpisodesGrid = false
+                    }
+                }
+
+                if (showInfoExpanded) {
+                    // MovieBox-style "More details" panel
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 14.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "More details",
+                            color = TextPrimary,
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        IconButton(
+                            onClick = { showInfoExpanded = false },
+                            modifier = Modifier.size(28.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Close,
+                                contentDescription = "Close details",
+                                tint = TextPrimary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 20.dp),
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        coil.compose.AsyncImage(
+                            model = com.example.util.ImageOptimizer.getOptimalUrl(subject.poster, 240),
+                            contentDescription = subject.name,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .width(78.dp)
+                                .height(110.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(ObsidianCard)
+                        )
+                        Spacer(modifier = Modifier.width(14.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = subject.name,
+                                color = TextPrimary,
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            val detailMeta = buildList {
+                                if (!subject.year.isNullOrBlank() && subject.year != "Not available") add(subject.year)
+                                subject.genres.take(2).forEach { if (it.isNotBlank()) add(it) }
+                                if (subject.isTvShow && viewModel.seasonsList.isNotEmpty()) {
+                                    val sc = viewModel.seasonsList.size
+                                    add("$sc ${if (sc == 1) "season" else "seasons"}")
+                                } else if (!subject.duration.isNullOrBlank() && subject.duration != "Not available") {
+                                    add(subject.duration)
+                                }
+                            }
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                if (!subject.rating.isNullOrBlank() && subject.rating != "Not available" && subject.rating != "0" && subject.rating != "0.0") {
+                                    Text(
+                                        text = "★ ${subject.rating}",
+                                        color = Color(0xFFFACC15),
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                                if (detailMeta.isNotEmpty()) {
+                                    Text(
+                                        text = detailMeta.joinToString(" | "),
+                                        color = TextSecondary,
+                                        fontSize = 12.sp,
+                                        lineHeight = 17.sp
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    if (subject.description.isNotBlank()) {
+                        Text(
+                            text = "Info",
+                            color = TextPrimary,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(bottom = 8.dp)
+                        )
+                        Text(
+                            text = subject.description,
+                            color = TextSecondary,
+                            fontSize = 13.sp,
+                            lineHeight = 19.sp,
+                            modifier = Modifier.padding(bottom = 22.dp)
+                        )
+                    }
+
+                    if (subject.cast.isNotEmpty()) {
+                        Text(
+                            text = "Starring (${subject.cast.size})",
+                            color = TextPrimary,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(bottom = 12.dp)
+                        )
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(14.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            subject.cast.chunked(4).forEach { rowCast ->
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    rowCast.forEach { member ->
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .aspectRatio(0.75f)
+                                                    .clip(RoundedCornerShape(8.dp))
+                                                    .background(Color(0xFF222227))
+                                            ) {
+                                                if (member.avatar.isNotBlank()) {
+                                                    coil.compose.AsyncImage(
+                                                        model = com.example.util.ImageOptimizer.getOptimalUrl(member.avatar, 240),
+                                                        contentDescription = member.name,
+                                                        contentScale = ContentScale.Crop,
+                                                        modifier = Modifier.fillMaxSize()
+                                                    )
+                                                }
+                                            }
+                                            Spacer(modifier = Modifier.height(6.dp))
+                                            Text(
+                                                text = member.name,
+                                                color = TextPrimary,
+                                                fontSize = 12.sp,
+                                                fontWeight = FontWeight.Medium,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            if (member.role.isNotBlank()) {
+                                                Text(
+                                                    text = member.role,
+                                                    color = TextSecondary,
+                                                    fontSize = 11.sp,
+                                                    maxLines = 2,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+                                        }
+                                    }
+                                    if (rowCast.size < 4) {
+                                        Spacer(modifier = Modifier.weight((4 - rowCast.size).toFloat()))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } else if (showAllEpisodesGrid && subject.isTvShow) {
+                    // MovieBox-style dedicated "All Episodes" panel
+                    val allEps = viewModel.episodesList
+                    val pageSz = 50
+                    val needsPaging = allEps.size > pageSz
+                    val numPages = if (needsPaging) ((allEps.size + pageSz - 1) / pageSz) else 1
+                    var gridPage by remember(subject.id, viewModel.selectedSeason, allEps.size) { mutableIntStateOf(0) }
+                    val safeGridPage = gridPage.coerceIn(0, (numPages - 1).coerceAtLeast(0))
+                    val gridEpisodes = if (needsPaging) {
+                        val start = safeGridPage * pageSz
+                        val end = minOf(start + pageSz, allEps.size)
+                        allEps.subList(start, end)
+                    } else {
+                        allEps
+                    }
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 16.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        OutlinedButton(
+                            onClick = {
+                                if (viewModel.seasonsList.size > 1) {
+                                    activeSheet = "season"
+                                }
+                            },
+                            shape = RoundedCornerShape(8.dp),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.28f)),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                containerColor = Color.Transparent,
+                                contentColor = Color.White
+                            ),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                            modifier = Modifier.height(36.dp)
+                        ) {
+                            Text(
+                                text = "Season ${viewModel.selectedSeason.toString().padStart(2, '0')}",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                            if (viewModel.seasonsList.size > 1) {
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text("⌄", fontSize = 14.sp)
+                            }
+                        }
+
+                        IconButton(
+                            onClick = { showAllEpisodesGrid = false },
+                            modifier = Modifier.size(32.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Close,
+                                contentDescription = "Close All Episodes",
+                                tint = TextPrimary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+
+                    if (needsPaging) {
+                        LazyRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 12.dp)
+                        ) {
+                            items(numPages) { pageIdx ->
+                                val start = pageIdx * pageSz
+                                val end = minOf(start + pageSz, allEps.size)
+                                val firstNum = allEps[start].episodeNumber
+                                val lastNum = allEps[end - 1].episodeNumber
+                                val isSelectedPage = safeGridPage == pageIdx
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(if (isSelectedPage) Color(0xFF115E59) else Color(0xFF26262A))
+                                        .then(
+                                            if (isSelectedPage) Modifier.border(1.dp, Color(0xFF2DD4BF), RoundedCornerShape(8.dp)) else Modifier
+                                        )
+                                        .clickable { gridPage = pageIdx }
+                                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = "$firstNum–$lastNum",
+                                        color = if (isSelectedPage) Color(0xFF2DD4BF) else Color(0xFF9CA3AF),
+                                        fontWeight = if (isSelectedPage) FontWeight.Bold else FontWeight.Medium,
+                                        fontSize = 12.sp
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    val historyEntriesGrid by viewModel.historyList.collectAsState()
+                    val cleanSubIdGrid = subject.id.removePrefix("anifam_").removePrefix("moviebox_").removePrefix("castle_").removePrefix("mxplayer_")
+                    val epProgressMapGrid = remember(historyEntriesGrid, subject.id) {
+                        val map = mutableMapOf<Pair<Int, Int>, Float>()
+                        for (h in historyEntriesGrid) {
+                            if (h.isTvShow && (h.subjectId == subject.id || h.subjectId == cleanSubIdGrid || h.id.contains("_${cleanSubIdGrid}_S"))) {
+                                val frac = if (h.totalTime > 0L) (h.seeTime.toFloat() / h.totalTime.toFloat()).coerceIn(0f, 1f) else if (h.seeTime > 5000L) 0.25f else 0f
+                                if (frac > 0f) {
+                                    val key = Pair(h.season, h.episode)
+                                    val prev = map[key] ?: 0f
+                                    if (frac > prev) map[key] = frac
+                                }
+                            }
+                        }
+                        map
+                    }
+
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 24.dp)
+                    ) {
+                        gridEpisodes.chunked(6).forEach { rowItems ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                rowItems.forEach { ep ->
+                                    val isCurrentEp = viewModel.currentEpisode?.episodeId == ep.episodeId
+                                    val epProgress = epProgressMapGrid[Pair(ep.seasonNumber, ep.episodeNumber)] ?: 0f
+                                    Card(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(44.dp)
+                                            .clickable { viewModel.selectEpisode(ep) },
+                                        shape = RoundedCornerShape(8.dp),
+                                        colors = CardDefaults.cardColors(
+                                            containerColor = if (isCurrentEp) Color(0xFF115E59) else Color(0xFF222227)
+                                        )
+                                    ) {
+                                        Box(
+                                            modifier = Modifier.fillMaxSize(),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                text = ep.episodeNumber.toString().padStart(2, '0'),
+                                                color = if (isCurrentEp) Color(0xFF2DD4BF) else Color.White,
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 14.sp
+                                            )
+                                            if (!isCurrentEp && epProgress > 0f) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .align(Alignment.BottomStart)
+                                                        .padding(horizontal = 6.dp, vertical = 3.dp)
+                                                        .fillMaxWidth(epProgress.coerceIn(0.18f, 1f))
+                                                        .height(2.5.dp)
+                                                        .clip(RoundedCornerShape(2.dp))
+                                                        .background(if (epProgress >= 0.85f) Color(0xFF2DD4BF) else AccentPink)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                                if (rowItems.size < 6) {
+                                    Spacer(modifier = Modifier.weight((6 - rowItems.size).toFloat()))
+                                }
+                            }
+                        }
+                    }
+                } else {
+                // 1. Title + Info > and Metadata Row
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 12.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = subject.name,
+                            color = TextPrimary,
+                            fontSize = 19.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Info ›",
+                            color = TextSecondary,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .clickable { showInfoExpanded = true }
+                                .padding(horizontal = 4.dp, vertical = 2.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(6.dp))
+                    val curEp = viewModel.currentEpisode
+                    val epLabel = if (curEp != null) {
+                        val sNum = curEp.seasonNumber.takeIf { it > 0 } ?: viewModel.selectedSeason
+                        val sStr = sNum.toString().padStart(2, '0')
+                        val eStr = curEp.episodeNumber.toString().padStart(2, '0')
+                        "S$sStr • E$eStr"
+                    } else ""
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        if (!subject.rating.isNullOrBlank() && subject.rating != "Not available" && subject.rating != "0" && subject.rating != "0.0") {
+                            Text(
+                                text = "★ ${subject.rating}",
+                                color = Color(0xFFFACC15),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                        val restMeta = buildList {
+                            if (!subject.year.isNullOrBlank() && subject.year != "Not available") add(subject.year)
+                            if (epLabel.isNotEmpty()) add(epLabel)
+                            if (subject.isTvShow && viewModel.seasonsList.isNotEmpty()) {
+                                val sc = viewModel.seasonsList.size
+                                add("$sc ${if (sc == 1) "season" else "seasons"}")
+                            }
+                        }
+                        if (restMeta.isNotEmpty()) {
+                            Text(
+                                text = restMeta.joinToString("  |  "),
+                                color = TextSecondary,
+                                fontSize = 12.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+
+                // 2. Action Pills Row: + Add to list, Share, Download
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 16.dp)
+                ) {
+                    Button(
+                        onClick = { viewModel.toggleFavorite(subject) },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (isFavWatch) Color(0xFF115E59) else Color(0xFF222227)
+                        ),
+                        shape = RoundedCornerShape(24.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(
+                            imageVector = if (isFavWatch) Icons.Filled.Check else Icons.Filled.Add,
+                            contentDescription = "Add to list",
+                            tint = if (isFavWatch) Color(0xFF2DD4BF) else Color.White,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(5.dp))
+                        Text(
+                            text = if (isFavWatch) "In list" else "Add to list",
+                            color = if (isFavWatch) Color(0xFF2DD4BF) else Color.White,
+                            fontSize = 12.sp,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+
+                    Button(
+                        onClick = {
+                            val send = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(
+                                    Intent.EXTRA_TEXT,
+                                    "Watching ${subject.name} on AniKuroi\nDownload AniKuroi: https://anyfilm.pages.dev/"
+                                )
+                            }
+                            context.startActivity(Intent.createChooser(send, "Share"))
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF222227)),
+                        shape = RoundedCornerShape(24.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Share,
+                            contentDescription = "Share",
+                            tint = Color.White,
+                            modifier = Modifier.size(15.dp)
+                        )
+                        Spacer(modifier = Modifier.width(5.dp))
+                        Text("Share", color = Color.White, fontSize = 12.sp, maxLines = 1)
+                    }
+
+                    Button(
+                        onClick = {
+                            if (subject.isTvShow && viewModel.episodesList.isNotEmpty()) {
+                                isDownloadSelectionMode = !isDownloadSelectionMode
+                                selectedDownloadEpisodes.clear()
+                            } else {
+                                showPlayerDownloadQualitySheet = true
+                            }
+                        },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (isDownloadSelectionMode) Color(0xFF115E59) else Color(0xFF222227)
+                        ),
+                        shape = RoundedCornerShape(24.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Download,
+                            contentDescription = "Download",
+                            tint = if (isDownloadSelectionMode) Color(0xFF2DD4BF) else Color.White,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(5.dp))
+                        Text(
+                            text = "Download",
+                            color = if (isDownloadSelectionMode) Color(0xFF2DD4BF) else Color.White,
+                            fontSize = 12.sp,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                }
+
+                // 3. Resources Header (no "Uploaded by" text) + Audio / Season dropdown pills
+                Text(
+                    text = "Resources",
+                    color = TextPrimary,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(bottom = 10.dp)
+                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(bottom = 14.dp)
+                ) {
+                    // Resource trigger button
+                    if (effectiveDetectors.isNotEmpty()) {
+                        Button(
+                            onClick = { activeSheet = "language" },
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF222227)),
+                            shape = RoundedCornerShape(8.dp),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+                        ) {
+                            val currentDub = viewModel.selectedResource?.name ?: effectiveDetectors.firstOrNull()?.name ?: if (viewModel.isAniFam) "Sub" else "Audio"
+                            Text(
+                                text = "$currentDub ▾",
+                                color = Color.White,
+                                fontSize = 13.sp
+                            )
+                        }
+                    }
+
+                    // Season trigger button (only for TV Shows, hidden for AniFam)
+                    if (subject.isTvShow && viewModel.seasonsList.isNotEmpty() && !viewModel.isAniFam) {
+                        Button(
+                            onClick = { activeSheet = "season" },
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF222227)),
+                            shape = RoundedCornerShape(8.dp),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+                        ) {
+                            Text(
+                                text = "Season ${viewModel.selectedSeason.toString().padStart(2, '0')} ▾",
+                                color = Color.White,
+                                fontSize = 13.sp
+                            )
+                        }
+                    }
+
+                    // Audio/Language track button when PikaShow server provides multiple languages
+                    if (subject.id.startsWith("pikashow_") && playInfo.streamList.size > 1) {
+                        val activeAudioLabel = (selectedStream?.quality ?: playInfo.streamList.firstOrNull()?.quality ?: "Audio")
+                            .substringBefore(" • ")
+                            .removePrefix("Auto (").removeSuffix(")")
+                        Button(
+                            onClick = { activeSheet = "quality" },
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF222227)),
+                            shape = RoundedCornerShape(8.dp),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+                        ) {
+                            Text(
+                                text = "$activeAudioLabel ▾",
+                                color = Color.White,
+                                fontSize = 13.sp
+                            )
+                        }
+                    }
+
+                    // W2G Watch Party Button (AniFam only)
+                    if (viewModel.isAniFam) {
+                        var showCreateW2GDialog by remember { mutableStateOf(false) }
+                        var showAuthSheet by remember { mutableStateOf(false) }
+                        var createdRoomCode by remember { mutableStateOf<String?>(null) }
+                        var isCreatingW2G by remember { mutableStateOf(false) }
+
+                        androidx.compose.runtime.LaunchedEffect(viewModel.isLoggedIn) {
+                            if (viewModel.isLoggedIn) {
+                                showAuthSheet = false
+                            }
+                        }
+
+                        Button(
+                            onClick = {
+                                if (!viewModel.isLoggedIn) {
+                                    showAuthSheet = true
+                                    return@Button
+                                }
+                                if (viewModel.activeW2GRoom != null) {
+                                    Toast.makeText(context, "Already in Watch Party (${viewModel.activeW2GRoom?.public_id})", Toast.LENGTH_SHORT).show()
+                                } else {
+                                    isCreatingW2G = true
+                                    viewModel.createW2GRoomForCurrentEpisode(
+                                        onSuccess = { code ->
+                                            isCreatingW2G = false
+                                            createdRoomCode = code
+                                            showCreateW2GDialog = true
+                                        },
+                                        onError = { err ->
+                                            isCreatingW2G = false
+                                            if (err == "AUTH_REQUIRED") {
+                                                showAuthSheet = true
+                                            } else if (err != "ACTIVE_ROOM_EXISTS") {
+                                                Toast.makeText(context, err, Toast.LENGTH_SHORT).show()
+                                            }
+                                        }
+                                    )
+                                }
+                            },
+                            shape = RoundedCornerShape(8.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = if (viewModel.activeW2GRoom != null) AccentPink else Color(0xFF2D2D30)
+                            ),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+                        ) {
+                            if (isCreatingW2G) {
+                                CircularProgressIndicator(color = Color.White, modifier = Modifier.size(16.dp))
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Filled.Groups,
+                                    contentDescription = "Watch Together",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = if (viewModel.activeW2GRoom != null) "In Party" else "W2G",
+                                    color = Color.White,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+
+                        if (showAuthSheet) {
+                            androidx.compose.ui.window.Dialog(
+                                onDismissRequest = { showAuthSheet = false },
+                                properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+                            ) {
+                                Surface(
+                                    modifier = Modifier.fillMaxSize(),
+                                    color = ObsidianDark
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .statusBarsPadding()
+                                            .navigationBarsPadding()
+                                            .padding(16.dp)
+                                    ) {
+                                        AuthSheet(
+                                            viewModel = viewModel,
+                                            onDismiss = { showAuthSheet = false }
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        if (showCreateW2GDialog && createdRoomCode != null) {
+                            AlertDialog(
+                                onDismissRequest = { showCreateW2GDialog = false },
+                                containerColor = ObsidianCard,
+                                title = {
+                                    Text(
+                                        text = "Watch Party Created!",
+                                        color = TextPrimary,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 18.sp
+                                    )
+                                },
+                                text = {
+                                    Column {
+                                        Text(
+                                            text = "Share this Room Code with your friends:",
+                                            color = TextSecondary,
+                                            fontSize = 13.sp
+                                        )
+                                        Spacer(modifier = Modifier.height(12.dp))
+                                        Surface(
+                                            color = ObsidianDark,
+                                            shape = RoundedCornerShape(8.dp),
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.SpaceBetween
+                                            ) {
+                                                Text(
+                                                    text = createdRoomCode!!,
+                                                    color = AccentPink,
+                                                    fontWeight = FontWeight.Bold,
+                                                    fontSize = 18.sp,
+                                                    letterSpacing = 2.sp
+                                                )
+                                                IconButton(
+                                                    onClick = {
+                                                        val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+                                                        val clip = android.content.ClipData.newPlainText("Room Code", createdRoomCode)
+                                                        clipboard?.setPrimaryClip(clip)
+                                                        Toast.makeText(context, "Room Code copied!", Toast.LENGTH_SHORT).show()
+                                                    }
+                                                ) {
+                                                    Icon(Icons.Filled.ContentCopy, contentDescription = "Copy", tint = TextPrimary)
+                                                }
+                                            }
+                                        }
+                                    }
+                                },
+                                confirmButton = {
+                                    Button(
+                                        onClick = { showCreateW2GDialog = false },
+                                        colors = ButtonDefaults.buttonColors(containerColor = AccentPink)
+                                    ) {
+                                        Text("Start Watching", fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                            )
+                        }
+
+                        if (viewModel.showActiveRoomDialog && viewModel.activeExistingW2GRoom != null) {
+                            val existing = viewModel.activeExistingW2GRoom!!
+                            AlertDialog(
+                                onDismissRequest = { viewModel.showActiveRoomDialog = false },
+                                containerColor = ObsidianCard,
+                                title = {
+                                    Text(
+                                        text = "Active Watch Party Found",
+                                        color = Color.White,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 18.sp
+                                    )
+                                },
+                                text = {
+                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Text(
+                                            text = "You already have an active room on the server. AniFam requires ending your previous room before creating a new one.",
+                                            color = Color.White.copy(alpha = 0.8f),
+                                            fontSize = 13.sp
+                                        )
+                                        Surface(
+                                            color = Color(0xFF1E1E24),
+                                            shape = RoundedCornerShape(8.dp)
+                                        ) {
+                                            Column(modifier = Modifier.padding(12.dp)) {
+                                                Text(
+                                                    text = existing.anime?.title ?: existing.name ?: "My Room",
+                                                    color = AccentPink,
+                                                    fontWeight = FontWeight.Bold,
+                                                    fontSize = 14.sp
+                                                )
+                                                Text(
+                                                    text = "Episode ${existing.episode?.episodeNumber ?: 1} • Code: ${existing.public_id}",
+                                                    color = Color.White.copy(alpha = 0.6f),
+                                                    fontSize = 12.sp
+                                                )
+                                            }
+                                        }
+                                    }
+                                },
+                                confirmButton = {
+                                    Button(
+                                        onClick = {
+                                            viewModel.showActiveRoomDialog = false
+                                            isCreatingW2G = true
+                                            viewModel.endExistingAndCreateNewW2GRoom(
+                                                existingRoomId = existing.public_id,
+                                                onSuccess = { code ->
+                                                    isCreatingW2G = false
+                                                    createdRoomCode = code
+                                                    showCreateW2GDialog = true
+                                                },
+                                                onError = { err ->
+                                                    isCreatingW2G = false
+                                                    Toast.makeText(context, err, Toast.LENGTH_SHORT).show()
+                                                }
+                                            )
+                                        },
+                                        colors = ButtonDefaults.buttonColors(containerColor = AccentPink)
+                                    ) {
+                                        Text("End Old & Create New")
+                                    }
+                                },
+                                dismissButton = {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        TextButton(
+                                            onClick = { viewModel.showActiveRoomDialog = false }
+                                        ) {
+                                            Text("Cancel", color = Color.White.copy(alpha = 0.6f))
+                                        }
+                                        Button(
+                                            onClick = {
+                                                viewModel.showActiveRoomDialog = false
+                                                viewModel.rejoinExistingW2GRoom(
+                                                    roomId = existing.public_id,
+                                                    onSuccess = {
+                                                        Toast.makeText(context, "Rejoined party as host!", Toast.LENGTH_SHORT).show()
+                                                    },
+                                                    onError = { err ->
+                                                        Toast.makeText(context, err, Toast.LENGTH_SHORT).show()
+                                                    }
+                                                )
+                                            },
+                                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2D2D30))
+                                        ) {
+                                            Text("Rejoin Room", color = Color.White)
+                                        }
+                                    }
+                                }
+                            )
+                        }
+                    }
+                }
+
+                // Quality Option Selector (Only visible in Download Selection Mode)
+                if (isDownloadSelectionMode && subject.isTvShow) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        val activeSeasonInfo = subject.seasonList.find { it.season == viewModel.selectedSeason }
+                        val seasonResolutions = activeSeasonInfo?.resolutions?.takeIf { it.isNotEmpty() }?.sorted()?.map { "${it}p" }
+                        val downloadQualities = if (viewModel.isAniFam) listOf("360p", "720p", "1080p") else (seasonResolutions ?: listOf("480p", "720p", "1080p"))
+
+                        androidx.compose.runtime.LaunchedEffect(downloadQualities) {
+                            if (downloadQualities.isNotEmpty() && !downloadQualities.any { it.equals(selectedDownloadQuality, ignoreCase = true) }) {
+                                selectedDownloadQuality = downloadQualities.last()
+                            }
+                        }
+
+                        downloadQualities.forEach { q ->
+                            val isSelected = selectedDownloadQuality.equals(q, ignoreCase = true)
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(if (isSelected) Color(0xFF115E59) else Color(0xFF26262A))
+                                    .then(
+                                        if (isSelected) Modifier.border(1.dp, Color(0xFF2DD4BF), RoundedCornerShape(8.dp)) else Modifier
+                                    )
+                                    .clickable {
+                                        if (!selectedDownloadQuality.equals(q, ignoreCase = true)) {
+                                            selectedDownloadQuality = q
+                                            selectedDownloadEpisodes.clear()
+                                        }
+                                    }
+                                    .padding(horizontal = 16.dp, vertical = 7.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = q.uppercase(),
+                                    color = if (isSelected) Color(0xFF2DD4BF) else Color(0xFF9CA3AF),
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                    fontSize = 13.sp
+                                )
+                            }
+                        }
+                    }
+                }
+
+                if (subject.isTvShow) {
+                    if (isDownloadSelectionMode && viewModel.episodesList.isNotEmpty()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 10.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Select Episodes (${selectedDownloadEpisodes.size})",
+                                color = TextPrimary,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(Color(0xFF3B1818))
+                                    .clickable {
+                                        isDownloadSelectionMode = false
+                                        selectedDownloadEpisodes.clear()
+                                    }
+                                    .padding(horizontal = 12.dp, vertical = 5.dp)
+                            ) {
+                                Text(
+                                    text = "Cancel",
+                                    color = Color(0xFFEF4444),
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+
+                    if (isDownloadSelectionMode) {
+                        val activeSeasonInfo = subject.seasonList.find { it.season == viewModel.selectedSeason }
+                        val currentResDigits = selectedDownloadQuality.filter { it.isDigit() }
+                        val maxEpForQuality = activeSeasonInfo?.resolutionEpCounts?.get(currentResDigits) ?: activeSeasonInfo?.resolutionEpCounts?.get(selectedDownloadQuality.lowercase())
+                        val availableEpisodesForQuality = androidx.compose.runtime.remember(viewModel.episodesList, selectedDownloadQuality, activeSeasonInfo) {
+                            if (maxEpForQuality != null && maxEpForQuality > 0) {
+                                viewModel.episodesList.filter { it.episodeNumber <= maxEpForQuality }
+                            } else {
+                                viewModel.episodesList
+                            }
+                        }
+
+                        // Multi-select download list (Filtered by selected video quality)
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp)
+                        ) {
+                            availableEpisodesForQuality.forEach { ep ->
+                                val isSelected = selectedDownloadEpisodes.any { it.episodeId == ep.episodeId }
+                                Card(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            if (isSelected) {
+                                                selectedDownloadEpisodes.removeAll { it.episodeId == ep.episodeId }
+                                            } else {
+                                                selectedDownloadEpisodes.add(ep)
+                                            }
+                                        },
+                                    shape = RoundedCornerShape(10.dp),
+                                    colors = CardDefaults.cardColors(
+                                        containerColor = if (isSelected) Color(0xFF271B1B) else Color(0xFF1E1E22)
+                                    ),
+                                    border = if (isSelected) androidx.compose.foundation.BorderStroke(1.dp, AccentPink) else null
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        // Left Side: Episode Name only (Clean, no length, no size)
+                                        Text(
+                                            text = "Episode ${ep.episodeNumber.toString().padStart(2, '0')}",
+                                            color = Color.White,
+                                            fontSize = 15.sp,
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                                        )
+
+                                        // Right Side: Circle indicator (Turns Red when clicked)
+                                        Box(
+                                            modifier = Modifier
+                                                .size(24.dp)
+                                                .clip(CircleShape)
+                                                .background(if (isSelected) AccentPink else Color.Transparent)
+                                                .then(
+                                                    if (!isSelected) {
+                                                        Modifier.border(2.dp, Color(0xFF6B7280), CircleShape)
+                                                    } else {
+                                                        Modifier
+                                                    }
+                                                ),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            if (isSelected) {
+                                                Icon(
+                                                    imageVector = Icons.Filled.Check,
+                                                    contentDescription = "Selected",
+                                                    tint = Color.White,
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        // Normal 4-Column Watch Grid (with range chips for long series > 50 episodes)
+                        val allEpisodes = viewModel.episodesList
+                        val pageSize = if (allEpisodes.size > 200) 100 else 50
+                        val usePaging = allEpisodes.size > 50
+                        val totalPages = if (usePaging) (allEpisodes.size + pageSize - 1) / pageSize else 1
+                        var selectedEpPage by remember(subject.id, viewModel.selectedSeason, allEpisodes.size) {
+                            val curIdx = allEpisodes.indexOfFirst { it.episodeId == viewModel.currentEpisode?.episodeId }
+                            mutableStateOf(if (curIdx >= 0 && usePaging) curIdx / pageSize else 0)
+                        }
+                        androidx.compose.runtime.LaunchedEffect(viewModel.currentEpisode?.episodeId, allEpisodes.size) {
+                            if (usePaging) {
+                                val curIdx = allEpisodes.indexOfFirst { it.episodeId == viewModel.currentEpisode?.episodeId }
+                                if (curIdx >= 0) {
+                                    selectedEpPage = curIdx / pageSize
+                                }
+                            }
+                        }
+
+                        if (usePaging) {
+                            val rangeListState = androidx.compose.foundation.lazy.rememberLazyListState()
+                            androidx.compose.runtime.LaunchedEffect(selectedEpPage) {
+                                if (selectedEpPage in 0 until totalPages) {
+                                    rangeListState.animateScrollToItem(selectedEpPage)
+                                }
+                            }
+                            LazyRow(
+                                state = rangeListState,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(bottom = 12.dp)
+                            ) {
+                                items(totalPages) { pageIdx ->
+                                    val start = pageIdx * pageSize
+                                    val end = minOf(start + pageSize, allEpisodes.size)
+                                    val firstNum = allEpisodes[start].episodeNumber
+                                    val lastNum = allEpisodes[end - 1].episodeNumber
+                                    val isSelectedPage = selectedEpPage == pageIdx
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(if (isSelectedPage) Color(0xFF115E59) else Color(0xFF26262A))
+                                            .then(
+                                                if (isSelectedPage) Modifier.border(1.dp, Color(0xFF2DD4BF), RoundedCornerShape(8.dp)) else Modifier
+                                            )
+                                            .clickable { selectedEpPage = pageIdx }
+                                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = "$firstNum–$lastNum",
+                                            color = if (isSelectedPage) Color(0xFF2DD4BF) else Color(0xFF9CA3AF),
+                                            fontWeight = if (isSelectedPage) FontWeight.Bold else FontWeight.Medium,
+                                            fontSize = 12.sp
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        val safePage = selectedEpPage.coerceIn(0, (totalPages - 1).coerceAtLeast(0))
+                        val displayedEpisodes = if (usePaging) {
+                            val start = safePage * pageSize
+                            val end = minOf(start + pageSize, allEpisodes.size)
+                            allEpisodes.subList(start, end)
+                        } else {
+                            allEpisodes
+                        }
+                        val historyEntries by viewModel.historyList.collectAsState()
+                        val cleanSubIdForHistory = subject.id.removePrefix("anifam_").removePrefix("moviebox_").removePrefix("castle_").removePrefix("mxplayer_")
+                        val epProgressMap = remember(historyEntries, subject.id) {
+                            val map = mutableMapOf<Pair<Int, Int>, Float>()
+                            for (h in historyEntries) {
+                                if (h.isTvShow && (h.subjectId == subject.id || h.subjectId == cleanSubIdForHistory || h.id.contains("_${cleanSubIdForHistory}_S"))) {
+                                    val frac = if (h.totalTime > 0L) (h.seeTime.toFloat() / h.totalTime.toFloat()).coerceIn(0f, 1f) else if (h.seeTime > 5000L) 0.25f else 0f
+                                    if (frac > 0f) {
+                                        val key = Pair(h.season, h.episode)
+                                        val prev = map[key] ?: 0f
+                                        if (frac > prev) map[key] = frac
+                                    }
+                                }
+                            }
+                            map
+                        }
+                        LazyRow(
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 20.dp)
+                        ) {
+                            item {
+                                Card(
+                                    modifier = Modifier
+                                        .width(56.dp)
+                                        .height(46.dp)
+                                        .clickable { showAllEpisodesGrid = true },
+                                    shape = RoundedCornerShape(8.dp),
+                                    colors = CardDefaults.cardColors(containerColor = Color(0xFF222227))
+                                ) {
+                                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                        Text("All", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                                    }
+                                }
+                            }
+                            items(displayedEpisodes, key = { it.episodeId }) { ep ->
+                                val isCurrentEp = viewModel.currentEpisode?.episodeId == ep.episodeId
+                                val epProgress = epProgressMap[Pair(ep.seasonNumber, ep.episodeNumber)] ?: 0f
+                                Card(
+                                    modifier = Modifier
+                                        .width(56.dp)
+                                        .height(46.dp)
+                                        .clickable { viewModel.selectEpisode(ep) },
+                                    shape = RoundedCornerShape(8.dp),
+                                    colors = CardDefaults.cardColors(
+                                        containerColor = if (isCurrentEp) Color(0xFF115E59) else Color(0xFF222227)
+                                    )
+                                ) {
+                                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                        Text(
+                                            text = ep.episodeNumber.toString().padStart(2, '0'),
+                                            color = if (isCurrentEp) Color(0xFF2DD4BF) else Color.White,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 14.sp
+                                        )
+                                        if (!isCurrentEp && epProgress > 0f) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .align(Alignment.BottomStart)
+                                                    .padding(horizontal = 6.dp, vertical = 3.dp)
+                                                    .fillMaxWidth(epProgress.coerceIn(0.18f, 1f))
+                                                    .height(2.5.dp)
+                                                    .clip(RoundedCornerShape(2.dp))
+                                                    .background(if (epProgress >= 0.85f) Color(0xFF2DD4BF) else AccentPink)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // 5. More Like This Row (reusing existing recommendations, excluding current show)
+                    val filteredRecs = remember(viewModel.detailRecommendations, subject.id) {
+                        viewModel.detailRecommendations.filter { rec ->
+                            rec.id != subject.id && !rec.name.equals(subject.name, ignoreCase = true)
+                        }
+                    }
+                    if (filteredRecs.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "More Like This",
+                            color = TextPrimary,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(bottom = 10.dp)
+                        )
+                        LazyRow(
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier.padding(bottom = 24.dp)
+                        ) {
+                            items(filteredRecs, key = { it.id }) { recMovie ->
+                                MovieGridItem(recMovie, titleMaxLines = 2) {
+                                    viewModel.playInfo = null
+                                    viewModel.selectSubject(recMovie)
+                                }
+                            }
+                        }
+                    }
+                }
+                }
+                if (isDownloadSelectionMode && subject.isTvShow) {
+                    Spacer(modifier = Modifier.height(92.dp))
+                }
+                Spacer(modifier = Modifier.navigationBarsPadding())
+            }
+    }
+
+    // Sticky Bottom Action Bar for Download All / Selected (Always visible on screen, no need to scroll to bottom!)
+    if (activeSheet == null && viewModel.activeW2GRoom == null && isDownloadSelectionMode && subject.isTvShow) {
+        Card(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(12.dp),
+            shape = RoundedCornerShape(12.dp),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF232328)),
+            border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)),
+            elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                // Select All toggle
+                val activeSeasonInfoBottom = subject.seasonList.find { it.season == viewModel.selectedSeason }
+                val currentResDigitsBottom = selectedDownloadQuality.filter { it.isDigit() }
+                val maxEpForQualityBottom = activeSeasonInfoBottom?.resolutionEpCounts?.get(currentResDigitsBottom) ?: activeSeasonInfoBottom?.resolutionEpCounts?.get(selectedDownloadQuality.lowercase())
+                val availableEpisodesBottom = if (maxEpForQualityBottom != null && maxEpForQualityBottom > 0) {
+                    viewModel.episodesList.filter { it.episodeNumber <= maxEpForQualityBottom }
+                } else {
+                    viewModel.episodesList
+                }
+
+                val allSelected = selectedDownloadEpisodes.size == availableEpisodesBottom.size && availableEpisodesBottom.isNotEmpty()
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable {
+                            if (allSelected) {
+                                selectedDownloadEpisodes.clear()
+                            } else {
+                                selectedDownloadEpisodes.clear()
+                                selectedDownloadEpisodes.addAll(availableEpisodesBottom)
+                            }
+                        }
+                        .padding(6.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(22.dp)
+                            .clip(CircleShape)
+                            .background(if (allSelected) AccentPink else Color.Transparent)
+                            .then(
+                                if (!allSelected) Modifier.border(2.dp, Color(0xFF9CA3AF), CircleShape) else Modifier
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (allSelected) {
+                            Icon(
+                                imageVector = Icons.Filled.Check,
+                                contentDescription = "All Selected",
+                                tint = Color.White,
+                                modifier = Modifier.size(15.dp)
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Select All",
+                        color = Color.White,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+
+                // Prominent Download Button
+                Button(
+                    onClick = {
+                        if (selectedDownloadEpisodes.isNotEmpty()) {
+                            val listToDownload = selectedDownloadEpisodes.toList()
+                            viewModel.downloadEpisodesBatch(context, listToDownload, targetQuality = selectedDownloadQuality)
+                            isDownloadSelectionMode = false
+                            selectedDownloadEpisodes.clear()
+                        } else {
+                            Toast.makeText(context, "Please select at least 1 episode", Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (selectedDownloadEpisodes.isNotEmpty()) AccentPink else Color(0xFF3F3F46)
+                    ),
+                    shape = RoundedCornerShape(8.dp),
+                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Download,
+                        contentDescription = "Download",
+                        tint = Color.White,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = if (selectedDownloadEpisodes.isNotEmpty()) "Download (${selectedDownloadEpisodes.size})" else "Download",
+                        color = Color.White,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+        }
+    }
+}
+}
+    }
+
+    @Composable
+    fun PlayerFullscreenSheets() {
+if (activeSheet != null && isFullscreen) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.6f))
+            .clickable { activeSheet = null }
+    ) {
+        if (activeSheet == "episodes") {
+            // Fullscreen Right Slide-In Side Sheet (Matches Reference Image 4 & Detail Page)
+            Card(
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .fillMaxHeight()
+                    .width(360.dp)
+                    .clickable(enabled = false) {},
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF141418)),
+                shape = RoundedCornerShape(topStart = 16.dp, bottomStart = 16.dp)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .statusBarsPadding()
+                        .navigationBarsPadding()
+                        .padding(16.dp)
+                ) {
+                    // Header: Icon + Episodes + Count + Close Button
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.PlaylistPlay,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(24.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "Episodes",
+                                color = Color.White,
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = Color.White.copy(alpha = 0.15f)
+                            ) {
+                                Text(
+                                    text = "${viewModel.episodesList.size}",
+                                    color = Color.White,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
+                        IconButton(onClick = { activeSheet = null }) {
+                            Icon(Icons.Filled.Close, contentDescription = "Close", tint = Color.White)
+                        }
+                    }
+
+                    // Season Selector Chips (if > 1 season)
+                    if (viewModel.seasonsList.size > 1) {
+                        LazyRow(
+                            modifier = Modifier.padding(vertical = 10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            items(viewModel.seasonsList) { seasonNum ->
+                                val isSel = viewModel.selectedSeason == seasonNum
+                                Surface(
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = if (isSel) AccentPink else Color(0xFF222228),
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(16.dp))
+                                        .clickable { viewModel.loadEpisodesForSeason(seasonNum) }
+                                ) {
+                                    Text(
+                                        text = "Season $seasonNum",
+                                        color = Color.White,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                    )
+                                }
+                            }
+                        }
+                    } else {
+                        Spacer(modifier = Modifier.height(10.dp))
+                    }
+
+                    // Episodes List
+                    val epListState = androidx.compose.foundation.lazy.rememberLazyListState()
+                    LaunchedEffect(viewModel.selectedSeason) {
+                        epListState.scrollToItem(0)
+                    }
+                    LazyColumn(
+                        state = epListState,
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                    ) {
+                        items(viewModel.episodesList) { ep ->
+                            val isCurrent = viewModel.currentEpisode?.let { cur ->
+                                cur.episodeNumber == ep.episodeNumber && cur.seasonNumber == ep.seasonNumber
+                            } == true
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = if (isCurrent) Color(0xFF222228) else Color(0xFF19191D),
+                                border = if (isCurrent) BorderStroke(1.5.dp, AccentPink) else null,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .clickable {
+                                        viewModel.selectEpisode(ep)
+                                        activeSheet = null
+                                    }
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    // Content Poster / Episode Still Thumbnail (Matches Detail Page)
+                                    Box(
+                                        modifier = Modifier
+                                            .size(width = 76.dp, height = 48.dp)
+                                            .clip(RoundedCornerShape(6.dp))
+                                            .background(Color(0xFF26262E)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        val thumbModel = ep.stillPath.ifEmpty { subject.poster }
+                                        if (thumbModel.isNotEmpty()) {
+                                            AsyncImage(
+                                                model = thumbModel,
+                                                contentDescription = ep.title,
+                                                contentScale = ContentScale.Crop,
+                                                modifier = Modifier.fillMaxSize()
+                                            )
+                                        }
+                                        if (isCurrent) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxSize()
+                                                    .background(Color.Black.copy(alpha = 0.45f)),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Filled.PlayArrow,
+                                                    contentDescription = "Playing",
+                                                    tint = Color.White,
+                                                    modifier = Modifier.size(24.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+                                    Spacer(modifier = Modifier.width(12.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "Episode ${ep.episodeNumber}",
+                                            color = if (isCurrent) AccentPink else AccentAmber,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                        Spacer(modifier = Modifier.height(2.dp))
+                                        val titleText = if (ep.title.isNotBlank()) ep.title else "Episode ${ep.episodeNumber}"
+                                        Text(
+                                            text = titleText,
+                                            color = Color.White,
+                                            fontSize = 13.sp,
+                                            fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    if (isCurrent) {
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Icon(
+                                            imageVector = Icons.Filled.PlayCircleFilled,
+                                            contentDescription = "Playing",
+                                            tint = AccentPink,
+                                            modifier = Modifier.size(24.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
+        val isPlayerSheet = isFullscreen && (activeSheet == "subtitle" || activeSheet == "quality" || activeSheet == "speed" || activeSheet == "language" || activeSheet == "season" || activeSheet == "player_settings")
+        Card(
+            modifier = Modifier
+                .align(if (isPlayerSheet) Alignment.Center else Alignment.BottomCenter)
+                .padding(if (isPlayerSheet) 24.dp else 0.dp)
+                .fillMaxWidth(if (isPlayerSheet) 0.6f else 1f)
+                .fillMaxHeight(if (isPlayerSheet) 0.85f else 0.6f)
+                .clickable(enabled = false) {}, // prevent click-through
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF1E1E20)),
+            shape = if (isPlayerSheet) RoundedCornerShape(16.dp) else RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(if (!isPlayerSheet) Modifier.navigationBarsPadding() else Modifier)
+                    .padding(20.dp)
+            ) {
+                // Header row
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = when (activeSheet) {
+                            "player_settings" -> "Playback Settings"
+                            "language" -> "Select language"
+                            "season" -> "${viewModel.seasonsList.size} seasons"
+                            "subtitle" -> "Select subtitle"
+                            "quality" -> "Select quality"
+                            "speed" -> "Playback speed"
+                            "episodes" -> "All episodes"
+                            else -> ""
+                        },
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFFE2E8F0)
+                    )
+                    IconButton(onClick = { activeSheet = null }) {
+                        Icon(Icons.Filled.Close, contentDescription = "Close", tint = Color(0xFF94A3B8))
+                    }
+                }
+                
+                if (activeSheet == "player_settings") {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        // 0. Cast to TV
+                        var castButton2 by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<androidx.mediarouter.app.MediaRouteButton?>(null) }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { castButton2?.performClick() }
+                                .padding(vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Filled.Tv, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+                                Spacer(modifier = Modifier.width(16.dp))
+                                Text("Cast to TV", color = Color.White, fontSize = 14.sp)
+                                AndroidView(
+                                    factory = { ctx ->
+                                        val themeCtx = android.view.ContextThemeWrapper(ctx, androidx.appcompat.R.style.Theme_AppCompat)
+                                        androidx.mediarouter.app.MediaRouteButton(themeCtx).apply {
+                                            com.google.android.gms.cast.framework.CastButtonFactory.setUpMediaRouteButton(themeCtx, this)
+                                            castButton2 = this
+                                            alpha = 0f
+                                        }
+                                    },
+                                    modifier = Modifier.size(1.dp)
+                                )
+                            }
+                            Text(
+                                text = if (isCastConnected) "Connected (Playing on TV)" else "Not connected",
+                                color = if (isCastConnected) Color(0xFF10B981) else AccentPink,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+
+                        // 1. Audio Dub Language
+                        val currentDub = viewModel.selectedResource?.name ?: if (viewModel.isAniFam) "Sub" else "Original"
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { activeSheet = "language" }
+                                .padding(vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Filled.VolumeUp, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+                                Spacer(modifier = Modifier.width(16.dp))
+                                Text(if (viewModel.isAniFam) "Audio / Track" else "Audio Dub Language", color = Color.White, fontSize = 14.sp)
+                            }
+                            Text(currentDub, color = AccentPink, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        }
+
+                        // 2. Subtitles
+                        val currentSub = viewModel.selectedSubtitle?.language ?: "Off"
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { activeSheet = "subtitle" }
+                                .padding(vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Filled.ClosedCaption, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+                                Spacer(modifier = Modifier.width(16.dp))
+                                Text("Subtitles", color = Color.White, fontSize = 14.sp)
+                            }
+                            Text(currentSub, color = AccentPink, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        }
+
+                        // 3. Playback Speed
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { activeSheet = "speed" }
+                                .padding(vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Filled.Speed, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+                                Spacer(modifier = Modifier.width(16.dp))
+                                Text("Playback Speed", color = Color.White, fontSize = 14.sp)
+                            }
+                            Text("${selectedSpeed}x", color = AccentPink, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        }
+
+                        // 4. Quality Resolution
+                        val currentQuality = viewModel.selectedStream?.quality ?: "Auto"
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { activeSheet = "quality" }
+                                .padding(vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Filled.Settings, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+                                Spacer(modifier = Modifier.width(16.dp))
+                                Text("Video Quality", color = Color.White, fontSize = 14.sp)
+                            }
+                            Text(currentQuality, color = AccentPink, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        }
+
+                        // 5. Episodes List (if TV Show)
+                        if (subject.isTvShow) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { activeSheet = "episodes" }
+                                    .padding(vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Filled.MenuBook, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+                                    Spacer(modifier = Modifier.width(16.dp))
+                                    Text("Episodes List", color = Color.White, fontSize = 14.sp)
+                                }
+                                Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = Color.Gray, modifier = Modifier.size(20.dp))
+                            }
+                        }
+                    }
+                } else {
+                    // Scrollable Option Grid list (2-column or 4-column depending on sheet type)
+                    val itemsList = when (activeSheet) {
+                                "language" -> effectiveDetectors.ifEmpty { subject.resourceDetectors }
+                                "season" -> viewModel.seasonsList
+                                "subtitle" -> listOf("None") + playInfo.subTitleList.map { it.language }
+                                "quality" -> playInfo.streamList
+                                "speed" -> listOf("0.5x", "0.75x", "1.0x (Normal)", "1.25x", "1.5x", "2.0x")
+                                "episodes" -> viewModel.episodesList
+                                else -> emptyList()
+                            }
+                    
+                    val cols = if (activeSheet == "episodes") 4 else 2
+                LazyColumn(
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.fillMaxWidth().weight(1f, fill = false)
+                ) {
+                    val chunked = itemsList.chunked(cols)
+                    items(chunked.size) { index ->
+                        val rowItems = chunked[index]
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            rowItems.forEach { item ->
+                                val isSelected = when (activeSheet) {
+                                    "language" -> viewModel.selectedResource == item
+                                    "season" -> viewModel.selectedSeason == item
+                                    "subtitle" -> if (item == "None") viewModel.selectedSubtitle == null else viewModel.selectedSubtitle?.language == item
+                                    "quality" -> viewModel.selectedStream?.quality == (item as com.example.data.model.StreamItem).quality
+                                    "speed" -> {
+                                        val currentSpeed = exoPlayer.playbackParameters.speed
+                                        val itemSpeed = when (item as String) {
+                                            "0.5x" -> 0.5f
+                                            "0.75x" -> 0.75f
+                                            "1.0x (Normal)" -> 1.0f
+                                            "1.25x" -> 1.25f
+                                            "1.5x" -> 1.5f
+                                            "2.0x" -> 2.0f
+                                            else -> 1.0f
+                                        }
+                                        Math.abs(currentSpeed - itemSpeed) < 0.05f
+                                    }
+                                    "episodes" -> viewModel.currentEpisode?.episodeId == (item as com.example.data.model.Episode).episodeId
+                                    else -> false
+                                }
+                                
+                                Button(
+                                    onClick = {
+                                        when (activeSheet) {
+                                            "language" -> viewModel.selectLanguageResource(item as com.example.data.model.ResourceDetector)
+                                            "season" -> viewModel.loadEpisodesForSeason(item as Int)
+                                            "subtitle" -> {
+                                                if (item == "None") {
+                                                    viewModel.selectedSubtitle = null
+                                                } else {
+                                                    val found = playInfo.subTitleList.find { it.language == item }
+                                                    if (found != null) viewModel.selectedSubtitle = found
+                                                }
+                                            }
+                                            "quality" -> {
+                                                val prevPos = exoPlayer.currentPosition
+                                                if (prevPos > 0) {
+                                                    viewModel.playbackProgressMs = prevPos
+                                                }
+                                                val streamItem = item as com.example.data.model.StreamItem
+                                                viewModel.selectedStream = streamItem
+                                                viewModel.setDefaultStreamQualityPref(streamItem.quality)
+                                                android.widget.Toast.makeText(context, "Quality: ${streamItem.quality}", android.widget.Toast.LENGTH_SHORT).show()
+                                            }
+                                            "speed" -> {
+                                                val speedVal = when (item as String) {
+                                                    "0.5x" -> 0.5f
+                                                    "0.75x" -> 0.75f
+                                                    "1.0x (Normal)" -> 1.0f
+                                                    "1.25x" -> 1.25f
+                                                    "1.5x" -> 1.5f
+                                                    "2.0x" -> 2.0f
+                                                    else -> 1.0f
+                                                }
+                                                selectedSpeed = speedVal
+                                            }
+                                            "episodes" -> {
+                                                viewModel.selectEpisode(item as com.example.data.model.Episode)
+                                            }
+                                        }
+                                        activeSheet = null
+                                    },
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = if (isSelected) Color(0xFF115E59) else Color(0xFF2D2D30)
+                                    ),
+                                    shape = RoundedCornerShape(8.dp),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(48.dp)
+                                ) {
+                                    Text(
+                                        text = when (activeSheet) {
+                                            "language" -> (item as com.example.data.model.ResourceDetector).name
+                                            "season" -> "Season ${(item as Int).toString().padStart(2, '0')}"
+                                            "subtitle" -> item as String
+                                            "quality" -> (item as com.example.data.model.StreamItem).quality
+                                            "speed" -> item as String
+                                            "episodes" -> (item as com.example.data.model.Episode).episodeNumber.toString().padStart(2, '0')
+                                            else -> ""
+                                        },
+                                        color = if (isSelected) Color(0xFF2DD4BF) else Color.White,
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                }
+                            }
+                            // Handle odd elements padding
+                            if (rowItems.size < cols) {
+                                Spacer(modifier = Modifier.weight((cols - rowItems.size).toFloat()))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        }
+    }
+}
+}
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -2015,783 +4892,7 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                 )
 
                 // Custom Compose Playback Controller Overlay
-                androidx.compose.animation.AnimatedVisibility(
-                    visible = isControllerVisible && !isInPip,
-                    enter = fadeIn(),
-                    exit = fadeOut(),
-                    modifier = Modifier.fillMaxSize()
-                ) {
-                    if (isFullscreen && isScreenLocked) {
-                        // Locked Fullscreen Mode
-                        Box(modifier = Modifier.fillMaxSize()) {
-                            Box(
-                                modifier = Modifier
-                                    .align(Alignment.CenterStart)
-                                    .padding(start = 24.dp)
-                                    .size(52.dp)
-                                    .clip(CircleShape)
-                                    .background(Color.Black.copy(alpha = 0.65f))
-                                    .border(1.dp, Color.White.copy(alpha = 0.35f), CircleShape)
-                                    .clickable { isScreenLocked = false },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.Lock,
-                                    contentDescription = "Unlock Screen",
-                                    tint = Color.White,
-                                    modifier = Modifier.size(24.dp)
-                                )
-                            }
-                        }
-                    } else if (isFullscreen) {
-                        // Fullscreen Controls Overlay (Matches Reference Image 3)
-                        Box(modifier = Modifier.fillMaxSize()) {
-                            // Top Bar: Back, Title + Episode Subtitle, Night Mode, Lock, HW Badge, Settings
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .align(Alignment.TopStart)
-                                    .background(
-                                        Brush.verticalGradient(
-                                            colors = listOf(Color.Black.copy(alpha = 0.8f), Color.Transparent)
-                                        )
-                                    )
-                                    .statusBarsPadding()
-                                    .clickable(enabled = false) {}
-                                    .padding(horizontal = 16.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.weight(1f, fill = false)
-                                ) {
-                                    IconButton(onClick = {
-                                        val activity = context as? android.app.Activity
-                                        if (!subject.isTvShow) {
-                                            viewModel.playInfo = null
-                                            activity?.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-                                            activity?.window?.decorView?.systemUiVisibility = android.view.View.SYSTEM_UI_FLAG_VISIBLE
-                                        } else {
-                                            activity?.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-                                            activity?.window?.decorView?.systemUiVisibility = android.view.View.SYSTEM_UI_FLAG_VISIBLE
-                                        }
-                                    }) {
-                                        Icon(
-                                            imageVector = Icons.Filled.ArrowBack,
-                                            contentDescription = "Exit Fullscreen",
-                                            tint = Color.White
-                                        )
-                                    }
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Column {
-                                        Text(
-                                            text = subject.name,
-                                            color = Color.White,
-                                            fontSize = 15.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                        val epSub = if (subject.isTvShow) {
-                                            viewModel.currentEpisode?.let { ep ->
-                                                "${ep.episodeNumber}. ${ep.title.ifEmpty { "E${ep.episodeNumber}" }}"
-                                            } ?: "Season ${viewModel.selectedSeason}"
-                                        } else null
-                                        if (epSub != null) {
-                                            Text(
-                                                text = epSub,
-                                                color = Color.White.copy(alpha = 0.7f),
-                                                fontSize = 11.sp,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        }
-                                    }
-                                }
-
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    // Cast to TV button
-                                    IconButton(onClick = {
-                                        if (castButtonRef != null) {
-                                            castButtonRef?.performClick()
-                                        } else {
-                                            Toast.makeText(context, "Searching for Cast devices...", Toast.LENGTH_SHORT).show()
-                                        }
-                                    }) {
-                                        Icon(
-                                            imageVector = if (isCastConnected) Icons.Filled.CastConnected else Icons.Filled.Cast,
-                                            contentDescription = "Cast to TV",
-                                            tint = if (isCastConnected) Color(0xFF10B981) else Color.White,
-                                            modifier = Modifier.size(22.dp)
-                                        )
-                                    }
-
-                                    // Night mode / Screen Dim
-                                    IconButton(onClick = { isNightMode = !isNightMode }) {
-                                        Icon(
-                                            imageVector = Icons.Filled.Bedtime,
-                                            contentDescription = "Night Mode",
-                                            tint = if (isNightMode) Color(0xFFFBBF24) else Color.White,
-                                            modifier = Modifier.size(22.dp)
-                                        )
-                                    }
-
-                                    // Lock Screen Controls
-                                    IconButton(onClick = { isScreenLocked = true }) {
-                                        Icon(
-                                            imageVector = Icons.Filled.LockOpen,
-                                            contentDescription = "Lock Screen",
-                                            tint = Color.White,
-                                            modifier = Modifier.size(22.dp)
-                                        )
-                                    }
-
-                                    // HW / SW Decoder Badge Toggle
-                                    Surface(
-                                        shape = RoundedCornerShape(4.dp),
-                                        color = if (isHardwareDecoder) Color.White.copy(alpha = 0.18f) else AccentPink.copy(alpha = 0.35f),
-                                        border = BorderStroke(1.dp, if (isHardwareDecoder) Color.White.copy(alpha = 0.35f) else AccentPink),
-                                        modifier = Modifier
-                                            .padding(horizontal = 4.dp)
-                                            .clip(RoundedCornerShape(4.dp))
-                                            .clickable {
-                                                isHardwareDecoder = !isHardwareDecoder
-                                                val modeName = if (isHardwareDecoder) "Hardware Decoder (HW)" else "Software Decoder (SW)"
-                                                Toast.makeText(context, modeName, Toast.LENGTH_SHORT).show()
-                                            }
-                                    ) {
-                                        Text(
-                                            text = if (isHardwareDecoder) "HW" else "SW",
-                                            color = Color.White,
-                                            fontSize = 10.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                        )
-                                    }
-                                }
-                            }
-
-                            // Center Controls: Rewind 10s, Large Play/Pause, Forward 10s
-                            Row(
-                                modifier = Modifier
-                                    .align(Alignment.Center)
-                                    .clickable(enabled = false) {},
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(48.dp)
-                            ) {
-                                // -10s
-                                Box(
-                                    modifier = Modifier
-                                        .size(52.dp)
-                                        .clip(CircleShape)
-                                        .background(Color.Black.copy(alpha = 0.45f))
-                                        .clickable {
-                                            val target = (exoPlayer.currentPosition - 10000L).coerceAtLeast(0L)
-                                            exoPlayer.seekTo(target)
-                                            currentProgressMs = target
-                                        },
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.Replay10,
-                                        contentDescription = "Rewind 10s",
-                                        tint = Color.White,
-                                        modifier = Modifier.size(32.dp)
-                                    )
-                                }
-
-                                // Center Play / Pause (Large)
-                                Box(
-                                    modifier = Modifier
-                                        .size(68.dp)
-                                        .clip(CircleShape)
-                                        .background(Color.White.copy(alpha = 0.28f))
-                                        .clickable {
-                                            if (exoPlayer.isPlaying) {
-                                                exoPlayer.pause()
-                                                viewModel.isPlaying = false
-                                            } else {
-                                                exoPlayer.play()
-                                                viewModel.isPlaying = true
-                                            }
-                                        },
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = if (viewModel.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                                        contentDescription = "Play/Pause",
-                                        tint = Color.White,
-                                        modifier = Modifier.size(42.dp)
-                                    )
-                                }
-
-                                // +10s
-                                Box(
-                                    modifier = Modifier
-                                        .size(52.dp)
-                                        .clip(CircleShape)
-                                        .background(Color.Black.copy(alpha = 0.45f))
-                                        .clickable {
-                                            val target = (exoPlayer.currentPosition + 10000L).coerceAtMost(durationMs)
-                                             seekAcrossAdBreaks(target)
-                                        },
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.Forward10,
-                                        contentDescription = "Forward 10s",
-                                        tint = Color.White,
-                                        modifier = Modifier.size(32.dp)
-                                    )
-                                }
-                            }
-
-                            // Center Buffering Spinner
-                            if (playbackError == null && viewModel.streamRefreshError == null &&
-                                (streamUrl.isEmpty() || isBuffering || viewModel.isPlaybackLoading)) {
-                                CircularProgressIndicator(
-                                    color = AccentPink,
-                                    modifier = Modifier
-                                        .align(Alignment.Center)
-                                        .size(52.dp)
-                                )
-                            }
-
-                            // Floating "Next Episode" Button based on user timing preference
-                            val playerPrefs = remember { com.example.data.preferences.PreferencesManager(context) }
-                            val remainingMs = durationMs - currentProgressMs
-                            val isTvShow = subject.isTvShow || viewModel.episodesList.isNotEmpty()
-                            val currentEp = viewModel.currentEpisode
-                            val hasNextEp = remember(currentEp, viewModel.episodesList) {
-                                if (currentEp != null) {
-                                    val idx = viewModel.episodesList.indexOfFirst { it.episodeNumber == currentEp.episodeNumber }
-                                    idx != -1 && idx < viewModel.episodesList.size - 1
-                                } else false
-                            }
-                            val nextEpThresholdMs = when (playerPrefs.nextEpisodeTimingMode) {
-                                "from_start" -> Long.MAX_VALUE
-                                "custom" -> playerPrefs.nextEpisodeCustomMinutes.coerceIn(1, 30) * 60_000L
-                                else -> 300_000L
-                            }
-                            val shouldShowNextEp = isTvShow && hasNextEp && durationMs > 0 &&
-                                (playerPrefs.nextEpisodeTimingMode == "from_start" || remainingMs in 1L..nextEpThresholdMs)
-
-                            if (shouldShowNextEp) {
-                                Box(
-                                    modifier = Modifier
-                                        .align(Alignment.BottomEnd)
-                                        .padding(end = 24.dp, bottom = 96.dp)
-                                        .clip(RoundedCornerShape(24.dp))
-                                        .background(Color.Black.copy(alpha = 0.85f))
-                                        .border(1.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(24.dp))
-                                        .clickable { viewModel.playNextEpisode() }
-                                        .padding(horizontal = 18.dp, vertical = 10.dp)
-                                ) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Text(
-                                            text = "Next Episode",
-                                            color = Color.White,
-                                            fontSize = 13.sp,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Icon(
-                                            imageVector = Icons.Filled.SkipNext,
-                                            contentDescription = "Next Episode",
-                                            tint = AccentPink,
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                    }
-                                }
-                            }
-
-                            // Bottom Controls: Scrub Bar + Quick Actions Bar
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .align(Alignment.BottomStart)
-                                    .background(
-                                        Brush.verticalGradient(
-                                            colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.9f))
-                                        )
-                                    )
-                                    .navigationBarsPadding()
-                                    .clickable(enabled = false) {}
-                                    .padding(bottom = 6.dp)
-                            ) {
-                                // Floating Seek Preview Popup
-                                androidx.compose.animation.AnimatedVisibility(
-                                    visible = isSeeking,
-                                    enter = fadeIn(tween(120)) + scaleIn(tween(120)),
-                                    exit = fadeOut(tween(120))
-                                ) {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 24.dp),
-                                        verticalAlignment = Alignment.Bottom
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(horizontal = 16.dp)
-                                        ) {
-                                            SeekPreviewPopup(
-                                                seekMs = seekPositionMs,
-                                                fraction = seekFraction,
-                                                previewPlayer = previewPlayer
-                                            )
-                                        }
-                                    }
-                                }
-
-                                // Timeline Row: Time Left, Slider, Duration Right
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 20.dp, vertical = 2.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = formatTime(if (isSeeking) seekPositionMs else currentProgressMs),
-                                        color = Color.White,
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Medium
-                                    )
-
-                                    VideoProgressBar(
-                                        currentPositionMs = if (isSeeking) seekPositionMs else currentProgressMs,
-                                        durationMs = durationMs,
-                                        adBreakPositionsMs = adBreakPositionsMs,
-                                        onSeek = { seekPositionMs = it },
-                                        onSeekFinished = { targetMs ->
-                                            lastSeekFinishedTime = System.currentTimeMillis()
-                                            currentProgressMs = targetMs
-                                            seekAcrossAdBreaks(targetMs)
-                                        },
-                                        onSeekingChanged = { seeking, ms, frac ->
-                                            isSeeking = seeking
-                                            if (seeking) isControllerVisible = true
-                                            seekPositionMs = ms
-                                            seekFraction = frac
-                                        },
-                                        enabled = !isAdBreakSequenceActive && preRollCompletedSessionKey == adSessionKey,
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .padding(horizontal = 12.dp)
-                                    )
-
-                                    Text(
-                                        text = formatTime(durationMs),
-                                        color = Color.White.copy(alpha = 0.8f),
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Medium
-                                    )
-                                }
-
-                                // Fullscreen Quick Actions Row (Audio, Subtitle, Speed, PIP, Quality, Fit, Episodes)
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 12.dp, vertical = 6.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceEvenly
-                                ) {
-                                    // 1. Audio
-                                    val audioLabel = viewModel.selectedResource?.name?.replace("dub", "", ignoreCase = true)?.trim()?.takeIf { it.isNotEmpty() } ?: "Auto"
-                                    FullscreenQuickActionButton(
-                                        icon = Icons.Filled.GraphicEq,
-                                        label = audioLabel,
-                                        onClick = { activeSheet = "language" }
-                                    )
-
-                                    // 2. Subtitle
-                                    val subLabel = viewModel.selectedSubtitle?.language?.take(6) ?: "None"
-                                    FullscreenQuickActionButton(
-                                        icon = Icons.Filled.Subtitles,
-                                        label = subLabel,
-                                        onClick = { activeSheet = "subtitle" }
-                                    )
-
-                                    // 3. Playback Speed
-                                    val currentSpeed = exoPlayer.playbackParameters.speed
-                                    val speedLabel = if (currentSpeed == 1.0f) "1.0x" else "${currentSpeed}x"
-                                    FullscreenQuickActionButton(
-                                        icon = Icons.Filled.Speed,
-                                        label = speedLabel,
-                                        onClick = { activeSheet = "speed" }
-                                    )
-
-                                    // 4. PIP
-                                    FullscreenQuickActionButton(
-                                        icon = Icons.Filled.PictureInPictureAlt,
-                                        label = "PIP",
-                                        onClick = {
-                                            val activity = context as? android.app.Activity
-                                            if (activity != null && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-                                                activity.enterPictureInPictureMode(
-                                                    android.app.PictureInPictureParams.Builder().build()
-                                                )
-                                            }
-                                        }
-                                    )
-
-                                    // 5. Video Quality
-                                    val qName = viewModel.selectedStream?.quality?.takeIf { it.isNotEmpty() } ?: "Auto"
-                                    FullscreenQuickActionButton(
-                                        badge = if (qName.contains("1080") || qName.contains("4k", ignoreCase = true)) "HD" else "SD",
-                                        label = qName,
-                                        onClick = { activeSheet = "quality" }
-                                    )
-
-                                    // 6. Fit / Aspect Ratio
-                                    val fitText = when (currentResizeMode) {
-                                        androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM -> "Zoom"
-                                        androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FILL -> "Stretch"
-                                        else -> "Fit"
-                                    }
-                                    FullscreenQuickActionButton(
-                                        icon = Icons.Filled.AspectRatio,
-                                        label = fitText,
-                                        onClick = {
-                                            currentResizeMode = when (currentResizeMode) {
-                                                androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT -> androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM
-                                                androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM -> androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FILL
-                                                else -> androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
-                                            }
-                                            mainPlayerViewRef?.resizeMode = currentResizeMode
-                                        }
-                                    )
-
-                                    // 7. Episodes Button
-                                    if (subject.isTvShow || viewModel.episodesList.isNotEmpty()) {
-                                        FullscreenQuickActionButton(
-                                            icon = Icons.AutoMirrored.Filled.PlaylistPlay,
-                                            label = "Episodes",
-                                            onClick = { activeSheet = "episodes" }
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    } else {
-                        // Portrait Mode Controller
-                        Box(modifier = Modifier.fillMaxSize()) {
-                            // Top Bar: Back button on the left, Settings gear on the right
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .align(Alignment.TopStart)
-                                    .background(
-                                        Brush.verticalGradient(
-                                            colors = listOf(Color.Black.copy(alpha = 0.5f), Color.Transparent)
-                                        )
-                                    )
-                                    .statusBarsPadding()
-                                    .clickable(enabled = false) {} // block click-through
-                                    .padding(horizontal = 8.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                if (viewModel.activeW2GRoom == null) {
-                                    IconButton(onClick = {
-                                        if (viewModel.activeW2GRoom != null) {
-                                            viewModel.leaveActiveW2GRoom()
-                                            viewModel.selectedSubject = null
-                                        }
-                                        viewModel.playInfo = null
-                                        val activity = context as? android.app.Activity
-                                        if (activity != null) {
-                                            activity.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-                                            activity.window.decorView.systemUiVisibility = android.view.View.SYSTEM_UI_FLAG_VISIBLE
-                                        }
-                                    }) {
-                                        Icon(
-                                            Icons.Filled.ArrowBack,
-                                            contentDescription = "Close Player",
-                                            tint = Color.White
-                                        )
-                                    }
-                                } else {
-                                    Spacer(modifier = Modifier.size(36.dp))
-                                }
-                                
-                                // Top Right Icons: Sync with host, Download, Settings
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    if (viewModel.isAniFam && viewModel.activeW2GRoom != null && !viewModel.isHostingW2G && viewModel.isGuestWatchingOnOwn) {
-                                        Surface(
-                                            shape = RoundedCornerShape(16.dp),
-                                            color = Color(0xFFEF4444),
-                                            modifier = Modifier
-                                                .padding(end = 8.dp)
-                                                .clip(RoundedCornerShape(16.dp))
-                                                .clickable {
-                                                    viewModel.isGuestWatchingOnOwn = false
-                                                    val state = viewModel.activeW2GRoom?.state
-                                                    val targetPosMs = (state?.positionSeconds ?: 0) * 1000L
-                                                    val hostPlaying = state?.playing == true
-                                                    seekAcrossAdBreaks(
-                                                        targetPosMs,
-                                                        afterSeek = {
-                                                            exoPlayer.playWhenReady = hostPlaying
-                                                            viewModel.isPlaying = hostPlaying
-                                                        },
-                                                        resumeAfterSequence = hostPlaying
-                                                    )
-                                                }
-                                        ) {
-                                            Row(
-                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                                                verticalAlignment = Alignment.CenterVertically
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Filled.Refresh,
-                                                    contentDescription = "Sync with host",
-                                                    tint = Color.White,
-                                                    modifier = Modifier.size(13.dp)
-                                                )
-                                                Spacer(modifier = Modifier.width(4.dp))
-                                                Text(
-                                                    text = "Sync with host",
-                                                    color = Color.White,
-                                                    fontSize = 11.sp,
-                                                    fontWeight = FontWeight.Bold
-                                                )
-                                            }
-                                        }
-                                    }
-
-                                    if (viewModel.activeW2GRoom == null) {
-                                        IconButton(onClick = {
-                                            if (castButtonRef != null) {
-                                                castButtonRef?.performClick()
-                                            } else {
-                                                Toast.makeText(context, "Searching for Cast devices...", Toast.LENGTH_SHORT).show()
-                                            }
-                                        }) {
-                                            Icon(
-                                                imageVector = if (isCastConnected) Icons.Filled.CastConnected else Icons.Filled.Cast,
-                                                contentDescription = "Cast to TV",
-                                                tint = if (isCastConnected) Color(0xFF10B981) else Color.White,
-                                                modifier = Modifier.size(22.dp)
-                                            )
-                                        }
-
-                                        IconButton(onClick = {
-                                            showPlayerDownloadQualitySheet = true
-                                        }) {
-                                            Icon(
-                                                Icons.Filled.Download,
-                                                contentDescription = "Download Video",
-                                                tint = Color.White
-                                            )
-                                        }
-                                    }
-                                    
-                                    if (viewModel.activeW2GRoom == null) {
-                                        IconButton(onClick = {
-                                            activeSheet = "player_settings"
-                                        }) {
-                                            Icon(
-                                                Icons.Filled.Settings,
-                                                contentDescription = "Player Settings",
-                                                tint = Color.White
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-
-                            // Center Buffering Spinner (if loading)
-                            if (playbackError == null && viewModel.streamRefreshError == null &&
-                                (streamUrl.isEmpty() || isBuffering || viewModel.isPlaybackLoading)) {
-                                CircularProgressIndicator(
-                                    color = AccentPink,
-                                    modifier = Modifier
-                                        .align(Alignment.Center)
-                                        .size(48.dp)
-                                )
-                            }
-
-                            // Bottom Controls: Floating Seek Preview + Controls Row
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .align(Alignment.BottomStart)
-                                    .background(
-                                        Brush.verticalGradient(
-                                            colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.7f))
-                                        )
-                                    )
-                                    .clickable(enabled = false) {} // block click-through
-                            ) {
-                                // Floating Seek Preview Popup
-                                androidx.compose.animation.AnimatedVisibility(
-                                    visible = isSeeking,
-                                    enter = fadeIn(tween(120)) + scaleIn(tween(120)),
-                                    exit = fadeOut(tween(120))
-                                ) {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 12.dp),
-                                        verticalAlignment = Alignment.Bottom
-                                    ) {
-                                        Spacer(modifier = Modifier.size(32.dp))
-                                        Box(
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .padding(horizontal = 8.dp)
-                                        ) {
-                                            SeekPreviewPopup(
-                                                seekMs = seekPositionMs,
-                                                fraction = seekFraction,
-                                                previewPlayer = previewPlayer
-                                            )
-                                        }
-                                        Spacer(modifier = Modifier.width(120.dp))
-                                    }
-                                }
-
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    // Play/Pause Button
-                                    IconButton(
-                                        onClick = {
-                                            if (viewModel.isAniFam && viewModel.activeW2GRoom != null && !viewModel.isHostingW2G) {
-                                                viewModel.isGuestWatchingOnOwn = true
-                                            }
-                                            if (exoPlayer.isPlaying) {
-                                                exoPlayer.pause()
-                                                viewModel.isPlaying = false
-                                                if (viewModel.isAniFam && viewModel.activeW2GRoom != null && viewModel.isHostingW2G) {
-                                                    val posSec = (exoPlayer.currentPosition / 1000).toInt().coerceAtLeast(0)
-                                                    viewModel.syncW2GPlayback("pause", posSec)
-                                                }
-                                            } else {
-                                                exoPlayer.play()
-                                                viewModel.isPlaying = true
-                                                if (viewModel.isAniFam && viewModel.activeW2GRoom != null && viewModel.isHostingW2G) {
-                                                    val posSec = (exoPlayer.currentPosition / 1000).toInt().coerceAtLeast(0)
-                                                    viewModel.syncW2GPlayback("play", posSec)
-                                                }
-                                            }
-                                        },
-                                        modifier = Modifier.size(32.dp)
-                                    ) {
-                                        Icon(
-                                            if (viewModel.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                                            contentDescription = "Play/Pause",
-                                            tint = Color.White,
-                                            modifier = Modifier.size(24.dp)
-                                        )
-                                    }
-
-                                    // Video Progress Bar
-                                    VideoProgressBar(
-                                        currentPositionMs = if (isSeeking) seekPositionMs else currentProgressMs,
-                                        durationMs = durationMs,
-                                        adBreakPositionsMs = adBreakPositionsMs,
-                                        onSeek = { seekPositionMs = it },
-                                        onSeekFinished = { targetMs ->
-                                            lastSeekFinishedTime = System.currentTimeMillis()
-                                            currentProgressMs = targetMs
-                                            if (viewModel.isAniFam && viewModel.activeW2GRoom != null && !viewModel.isHostingW2G) {
-                                                viewModel.isGuestWatchingOnOwn = true
-                                            }
-                                            seekAcrossAdBreaks(
-                                                targetMs,
-                                                afterSeek = {
-                                                    if (viewModel.isAniFam && viewModel.activeW2GRoom != null && viewModel.isHostingW2G) {
-                                                        val posSec = (targetMs / 1000).toInt().coerceAtLeast(0)
-                                                        viewModel.syncW2GPlayback("seek", posSec)
-                                                    }
-                                                }
-                                            )
-                                        },
-                                        onSeekingChanged = { seeking, ms, frac ->
-                                            isSeeking = seeking
-                                            if (seeking) {
-                                                isControllerVisible = true
-                                            }
-                                            seekPositionMs = ms
-                                            seekFraction = frac
-                                        },
-                                        enabled = !isAdBreakSequenceActive && preRollCompletedSessionKey == adSessionKey,
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .padding(horizontal = 8.dp)
-                                    )
-
-                                    // Position / Duration text
-                                    Text(
-                                        text = "${formatTime(if (isSeeking) seekPositionMs else currentProgressMs)}/${formatTime(durationMs)}",
-                                        color = Color.White,
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Medium
-                                    )
-
-                                    Spacer(modifier = Modifier.width(12.dp))
-
-                                    // PIP Button
-                                    IconButton(
-                                        onClick = {
-                                            val activity = context as? android.app.Activity
-                                            if (activity != null) {
-                                                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-                                                    activity.enterPictureInPictureMode(
-                                                        android.app.PictureInPictureParams.Builder().build()
-                                                    )
-                                                }
-                                            }
-                                        },
-                                        modifier = Modifier.size(32.dp)
-                                    ) {
-                                        Icon(
-                                            Icons.Filled.PictureInPicture,
-                                            contentDescription = "PiP Mode",
-                                            tint = Color.White,
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                    }
-
-                                    Spacer(modifier = Modifier.width(8.dp))
-
-                                    // Fullscreen Toggle Button
-                                    IconButton(
-                                        onClick = {
-                                            val activity = context as? android.app.Activity
-                                            if (activity != null) {
-                                                activity.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
-                                                activity.window.decorView.systemUiVisibility = (
-                                                    android.view.View.SYSTEM_UI_FLAG_FULLSCREEN
-                                                    or android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-                                                    or android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
-                                                )
-                                            }
-                                        },
-                                        modifier = Modifier.size(32.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Filled.Fullscreen,
-                                            contentDescription = "Toggle Fullscreen",
-                                            tint = Color.White,
-                                            modifier = Modifier.size(22.dp)
-                                        )
-                                    }
-                                }
-                                if (!isFullscreen && AniKuroiAdConfig.ADS_ENABLED) {
-                                    UnityBannerAdSlot()
-                                }
-                            }
-                        }
-                    }
-                }
+PlayerControllerOverlay()
 
                 // AniFam Floating "Skip Intro" Button (hidden if disabled or if Next Episode button is active to prevent overlap)
                 val skipPlayerPrefs = remember { com.example.data.preferences.PreferencesManager(context) }
@@ -2921,2099 +5022,13 @@ fun PlayerScreen(viewModel: MovieViewModel) {
         }
 
         // Portrait Details panel scroll container at bottom (only in portrait mode)
-        if (!isFullscreen && !isInPip) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
-            ) {
-                if (activeSheet != null) {
-                    // Player Controller Panels (Subtitles, Dubs & Resolutions)
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(ObsidianDark)
-                            .navigationBarsPadding()
-                            .padding(horizontal = 16.dp, vertical = 16.dp)
-                            .verticalScroll(rememberScrollState())
-                    ) {
-                        Column(
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            // Header row
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = when (activeSheet) {
-                                        "player_settings" -> "Playback Settings"
-                                        "language" -> "Select language"
-                                        "season" -> "${viewModel.seasonsList.size} seasons"
-                                        "subtitle" -> "Select subtitle"
-                                        "quality" -> "Select quality"
-                                        "speed" -> "Playback speed"
-                                        "episodes" -> "All episodes"
-                                        else -> ""
-                                    },
-                                    fontSize = 16.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color(0xFFE2E8F0)
-                                )
-                                IconButton(onClick = { activeSheet = null }) {
-                                    Icon(Icons.Filled.Close, contentDescription = "Close", tint = Color(0xFF94A3B8))
-                                }
-                            }
-                            
-                            HorizontalDivider(
-                                modifier = Modifier.padding(vertical = 12.dp),
-                                color = Color.Gray.copy(alpha = 0.2f)
-                            )
-                            
-                            if (activeSheet == "player_settings") {
-                                Column(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    // 0. Cast to TV
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clickable { castButtonRef?.performClick() }
-                                            .padding(vertical = 12.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.SpaceBetween
-                                    ) {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Icon(
-                                                imageVector = if (isCastConnected) Icons.Filled.CastConnected else Icons.Filled.Cast,
-                                                contentDescription = null,
-                                                tint = if (isCastConnected) Color(0xFF10B981) else Color.White,
-                                                modifier = Modifier.size(20.dp)
-                                            )
-                                            Spacer(modifier = Modifier.width(16.dp))
-                                            Text("Cast to TV", color = Color.White, fontSize = 14.sp)
-                                        }
-                                        Text(
-                                            text = if (isCastConnected) "Connected (Playing on TV)" else "Not connected",
-                                            color = if (isCastConnected) Color(0xFF10B981) else AccentPink,
-                                            fontSize = 14.sp,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                    }
-
-                                    // 1. Audio Dub Language
-                                    val currentDub = viewModel.selectedResource?.name ?: if (viewModel.isAniFam) "Sub" else "Original"
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clickable { activeSheet = "language" }
-                                            .padding(vertical = 12.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.SpaceBetween
-                                    ) {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Icon(Icons.Filled.VolumeUp, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
-                                            Spacer(modifier = Modifier.width(16.dp))
-                                            Text(if (viewModel.isAniFam) "Audio / Track" else "Audio Dub Language", color = Color.White, fontSize = 14.sp)
-                                        }
-                                        Text(currentDub, color = AccentPink, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                                    }
-
-                                    // 2. Subtitles
-                                    val currentSub = viewModel.selectedSubtitle?.language ?: "Off"
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clickable { activeSheet = "subtitle" }
-                                            .padding(vertical = 12.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.SpaceBetween
-                                    ) {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Icon(Icons.Filled.ClosedCaption, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
-                                            Spacer(modifier = Modifier.width(16.dp))
-                                            Text("Subtitles", color = Color.White, fontSize = 14.sp)
-                                        }
-                                        Text(currentSub, color = AccentPink, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                                    }
-
-                                    // 3. Playback Speed
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clickable { activeSheet = "speed" }
-                                            .padding(vertical = 12.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.SpaceBetween
-                                    ) {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Icon(Icons.Filled.Speed, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
-                                            Spacer(modifier = Modifier.width(16.dp))
-                                            Text("Playback Speed", color = Color.White, fontSize = 14.sp)
-                                        }
-                                        Text("${selectedSpeed}x", color = AccentPink, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                                    }
-
-                                    // 4. Video Quality
-                                    val currentQuality = viewModel.selectedStream?.quality ?: "Auto"
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clickable { activeSheet = "quality" }
-                                            .padding(vertical = 12.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.SpaceBetween
-                                    ) {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Icon(Icons.Filled.Settings, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
-                                            Spacer(modifier = Modifier.width(16.dp))
-                                            Text("Video Quality", color = Color.White, fontSize = 14.sp)
-                                        }
-                                        Text(currentQuality, color = AccentPink, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                                    }
-
-                                    // 5. Episodes List
-                                    if (subject.isTvShow) {
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .clickable { activeSheet = "episodes" }
-                                                .padding(vertical = 12.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.SpaceBetween
-                                        ) {
-                                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                                Icon(Icons.Filled.MenuBook, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
-                                                Spacer(modifier = Modifier.width(16.dp))
-                                                Text("Episodes List", color = Color.White, fontSize = 14.sp)
-                                            }
-                                            Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = Color.Gray, modifier = Modifier.size(20.dp))
-                                        }
-                                    }
-                                }
-                            } else {
-                                val itemsList = when (activeSheet) {
-                                    "language" -> effectiveDetectors.ifEmpty { subject.resourceDetectors }
-                                    "season" -> viewModel.seasonsList
-                                    "subtitle" -> listOf("None") + playInfo.subTitleList.map { it.language }
-                                    "quality" -> playInfo.streamList
-                                    "speed" -> listOf("0.5x", "0.75x", "1.0x (Normal)", "1.25x", "1.5x", "2.0x")
-                                    "episodes" -> viewModel.episodesList
-                                    else -> emptyList()
-                                }
-                                
-                                val cols = if (activeSheet == "episodes") 4 else 2
-                                val chunked = itemsList.chunked(cols)
-                                Column(
-                                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    chunked.forEach { rowItems ->
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                                        ) {
-                                            rowItems.forEach { item ->
-                                                val isSelected = when (activeSheet) {
-                                                    "language" -> viewModel.selectedResource == item
-                                                    "season" -> viewModel.selectedSeason == item
-                                                    "subtitle" -> if (item == "None") viewModel.selectedSubtitle == null else viewModel.selectedSubtitle?.language == item
-                                                    "quality" -> viewModel.selectedStream?.quality == (item as com.example.data.model.StreamItem).quality
-                                                    "speed" -> {
-                                                        val currentSpeed = exoPlayer.playbackParameters.speed
-                                                        val itemSpeed = when (item as String) {
-                                                            "0.5x" -> 0.5f
-                                                            "0.75x" -> 0.75f
-                                                            "1.0x (Normal)" -> 1.0f
-                                                            "1.25x" -> 1.25f
-                                                            "1.5x" -> 1.5f
-                                                            "2.0x" -> 2.0f
-                                                            else -> 1.0f
-                                                        }
-                                                        Math.abs(currentSpeed - itemSpeed) < 0.05f
-                                                    }
-                                                    "episodes" -> viewModel.currentEpisode?.episodeId == (item as com.example.data.model.Episode).episodeId
-                                                    else -> false
-                                                }
-                                                
-                                                Button(
-                                                    onClick = {
-                                                        when (activeSheet) {
-                                                            "language" -> viewModel.selectLanguageResource(item as com.example.data.model.ResourceDetector)
-                                                            "season" -> viewModel.loadEpisodesForSeason(item as Int)
-                                                            "subtitle" -> {
-                                                                if (item == "None") {
-                                                                    viewModel.selectedSubtitle = null
-                                                                } else {
-                                                                    val found = playInfo.subTitleList.find { it.language == item }
-                                                                    if (found != null) viewModel.selectedSubtitle = found
-                                                                }
-                                                            }
-                                                            "quality" -> {
-                                                                val prevPos = exoPlayer.currentPosition
-                                                                if (prevPos > 0) {
-                                                                    viewModel.playbackProgressMs = prevPos
-                                                                }
-                                                                val streamItem = item as com.example.data.model.StreamItem
-                                                                viewModel.selectedStream = streamItem
-                                                                viewModel.setDefaultStreamQualityPref(streamItem.quality)
-                                                                android.widget.Toast.makeText(context, "Quality: ${streamItem.quality}", android.widget.Toast.LENGTH_SHORT).show()
-                                                            }
-                                                            "speed" -> {
-                                                                val speedVal = when (item as String) {
-                                                                    "0.5x" -> 0.5f
-                                                                    "0.75x" -> 0.75f
-                                                                    "1.0x (Normal)" -> 1.0f
-                                                                    "1.25x" -> 1.25f
-                                                                    "1.5x" -> 1.5f
-                                                                    "2.0x" -> 2.0f
-                                                                    else -> 1.0f
-                                                                }
-                                                                selectedSpeed = speedVal
-                                                            }
-                                                            "episodes" -> {
-                                                                viewModel.selectEpisode(item as com.example.data.model.Episode)
-                                                            }
-                                                        }
-                                                        activeSheet = null
-                                                    },
-                                                    colors = ButtonDefaults.buttonColors(
-                                                        containerColor = if (isSelected) Color(0xFF115E59) else Color(0xFF2D2D30)
-                                                    ),
-                                                    shape = RoundedCornerShape(8.dp),
-                                                    modifier = Modifier
-                                                        .weight(1f)
-                                                        .height(48.dp)
-                                                ) {
-                                                    Text(
-                                                        text = when (activeSheet) {
-                                                            "language" -> (item as com.example.data.model.ResourceDetector).name
-                                                            "season" -> "Season ${(item as Int).toString().padStart(2, '0')}"
-                                                            "subtitle" -> item as String
-                                                            "quality" -> (item as com.example.data.model.StreamItem).quality
-                                                            "speed" -> item as String
-                                                            "episodes" -> (item as com.example.data.model.Episode).episodeNumber.toString().padStart(2, '0')
-                                                            else -> ""
-                                                        },
-                                                        color = if (isSelected) Color(0xFF2DD4BF) else Color.White,
-                                                        fontSize = 13.sp,
-                                                        fontWeight = FontWeight.Medium
-                                                    )
-                                                }
-                                            }
-                                            if (rowItems.size < cols) {
-                                                Spacer(modifier = Modifier.weight((cols - rowItems.size).toFloat()))
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                } else if (viewModel.isAniFam && viewModel.activeW2GRoom != null) {
-                    // Dedicated W2G Watch Party Screen (matches image 2)
-                    W2GPartyPlayerBottomView(
-                        room = viewModel.activeW2GRoom!!,
-                        viewModel = viewModel,
-                        context = context,
-                        onSyncWithHost = {
-                            viewModel.isGuestWatchingOnOwn = false
-                            val state = viewModel.activeW2GRoom?.state
-                            val targetPosMs = (state?.positionSeconds ?: 0) * 1000L
-                            val hostPlaying = state?.playing == true
-                            seekAcrossAdBreaks(
-                                targetPosMs,
-                                afterSeek = {
-                                    exoPlayer.playWhenReady = hostPlaying
-                                    viewModel.isPlaying = hostPlaying
-                                },
-                                resumeAfterSequence = hostPlaying
-                            )
-                        }
-                    )
-                } else {
-                    // Normal Portrait Details & Episodes Section
-                    val isFavWatch by viewModel.isFavoriteFlow(subject.id).collectAsState(false)
-                    var isDescExpanded by remember(subject.id) { mutableStateOf(false) }
-                    var isDescOverflowing by remember(subject.id) { mutableStateOf(false) }
-
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(ObsidianDark)
-                            .navigationBarsPadding()
-                            .padding(horizontal = 16.dp, vertical = 16.dp)
-                            .verticalScroll(rememberScrollState())
-                    ) {
-                        var showInfoExpanded by remember(subject.id) { mutableStateOf(false) }
-                        var showAllEpisodesGrid by remember(subject.id, viewModel.selectedSeason) { mutableStateOf(false) }
-                        BackHandler(enabled = showInfoExpanded || showAllEpisodesGrid) {
-                            when {
-                                showInfoExpanded -> showInfoExpanded = false
-                                showAllEpisodesGrid -> showAllEpisodesGrid = false
-                            }
-                        }
-
-                        if (showInfoExpanded) {
-                            // MovieBox-style "More details" panel
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(bottom = 14.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = "More details",
-                                    color = TextPrimary,
-                                    fontSize = 18.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                IconButton(
-                                    onClick = { showInfoExpanded = false },
-                                    modifier = Modifier.size(28.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.Close,
-                                        contentDescription = "Close details",
-                                        tint = TextPrimary,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                }
-                            }
-
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(bottom = 20.dp),
-                                verticalAlignment = Alignment.Top
-                            ) {
-                                coil.compose.AsyncImage(
-                                    model = com.example.util.ImageOptimizer.getOptimalUrl(subject.poster, 240),
-                                    contentDescription = subject.name,
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier
-                                        .width(78.dp)
-                                        .height(110.dp)
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(ObsidianCard)
-                                )
-                                Spacer(modifier = Modifier.width(14.dp))
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = subject.name,
-                                        color = TextPrimary,
-                                        fontSize = 18.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                    Spacer(modifier = Modifier.height(6.dp))
-                                    val detailMeta = buildList {
-                                        if (!subject.year.isNullOrBlank() && subject.year != "Not available") add(subject.year)
-                                        subject.genres.take(2).forEach { if (it.isNotBlank()) add(it) }
-                                        if (subject.isTvShow && viewModel.seasonsList.isNotEmpty()) {
-                                            val sc = viewModel.seasonsList.size
-                                            add("$sc ${if (sc == 1) "season" else "seasons"}")
-                                        } else if (!subject.duration.isNullOrBlank() && subject.duration != "Not available") {
-                                            add(subject.duration)
-                                        }
-                                    }
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                    ) {
-                                        if (!subject.rating.isNullOrBlank() && subject.rating != "Not available" && subject.rating != "0" && subject.rating != "0.0") {
-                                            Text(
-                                                text = "★ ${subject.rating}",
-                                                color = Color(0xFFFACC15),
-                                                fontSize = 12.sp,
-                                                fontWeight = FontWeight.SemiBold
-                                            )
-                                        }
-                                        if (detailMeta.isNotEmpty()) {
-                                            Text(
-                                                text = detailMeta.joinToString(" | "),
-                                                color = TextSecondary,
-                                                fontSize = 12.sp,
-                                                lineHeight = 17.sp
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-
-                            if (subject.description.isNotBlank()) {
-                                Text(
-                                    text = "Info",
-                                    color = TextPrimary,
-                                    fontSize = 16.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(bottom = 8.dp)
-                                )
-                                Text(
-                                    text = subject.description,
-                                    color = TextSecondary,
-                                    fontSize = 13.sp,
-                                    lineHeight = 19.sp,
-                                    modifier = Modifier.padding(bottom = 22.dp)
-                                )
-                            }
-
-                            if (subject.cast.isNotEmpty()) {
-                                Text(
-                                    text = "Starring (${subject.cast.size})",
-                                    color = TextPrimary,
-                                    fontSize = 16.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(bottom = 12.dp)
-                                )
-                                Column(
-                                    verticalArrangement = Arrangement.spacedBy(14.dp),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    subject.cast.chunked(4).forEach { rowCast ->
-                                        Row(
-                                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                            modifier = Modifier.fillMaxWidth()
-                                        ) {
-                                            rowCast.forEach { member ->
-                                                Column(modifier = Modifier.weight(1f)) {
-                                                    Box(
-                                                        modifier = Modifier
-                                                            .fillMaxWidth()
-                                                            .aspectRatio(0.75f)
-                                                            .clip(RoundedCornerShape(8.dp))
-                                                            .background(Color(0xFF222227))
-                                                    ) {
-                                                        if (member.avatar.isNotBlank()) {
-                                                            coil.compose.AsyncImage(
-                                                                model = com.example.util.ImageOptimizer.getOptimalUrl(member.avatar, 240),
-                                                                contentDescription = member.name,
-                                                                contentScale = ContentScale.Crop,
-                                                                modifier = Modifier.fillMaxSize()
-                                                            )
-                                                        }
-                                                    }
-                                                    Spacer(modifier = Modifier.height(6.dp))
-                                                    Text(
-                                                        text = member.name,
-                                                        color = TextPrimary,
-                                                        fontSize = 12.sp,
-                                                        fontWeight = FontWeight.Medium,
-                                                        maxLines = 2,
-                                                        overflow = TextOverflow.Ellipsis
-                                                    )
-                                                    if (member.role.isNotBlank()) {
-                                                        Text(
-                                                            text = member.role,
-                                                            color = TextSecondary,
-                                                            fontSize = 11.sp,
-                                                            maxLines = 2,
-                                                            overflow = TextOverflow.Ellipsis
-                                                        )
-                                                    }
-                                                }
-                                            }
-                                            if (rowCast.size < 4) {
-                                                Spacer(modifier = Modifier.weight((4 - rowCast.size).toFloat()))
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        } else if (showAllEpisodesGrid && subject.isTvShow) {
-                            // MovieBox-style dedicated "All Episodes" panel
-                            val allEps = viewModel.episodesList
-                            val pageSz = 50
-                            val needsPaging = allEps.size > pageSz
-                            val numPages = if (needsPaging) ((allEps.size + pageSz - 1) / pageSz) else 1
-                            var gridPage by remember(subject.id, viewModel.selectedSeason, allEps.size) { mutableIntStateOf(0) }
-                            val safeGridPage = gridPage.coerceIn(0, (numPages - 1).coerceAtLeast(0))
-                            val gridEpisodes = if (needsPaging) {
-                                val start = safeGridPage * pageSz
-                                val end = minOf(start + pageSz, allEps.size)
-                                allEps.subList(start, end)
-                            } else {
-                                allEps
-                            }
-
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(bottom = 16.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                OutlinedButton(
-                                    onClick = {
-                                        if (viewModel.seasonsList.size > 1) {
-                                            activeSheet = "season"
-                                        }
-                                    },
-                                    shape = RoundedCornerShape(8.dp),
-                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.28f)),
-                                    colors = ButtonDefaults.outlinedButtonColors(
-                                        containerColor = Color.Transparent,
-                                        contentColor = Color.White
-                                    ),
-                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                                    modifier = Modifier.height(36.dp)
-                                ) {
-                                    Text(
-                                        text = "Season ${viewModel.selectedSeason.toString().padStart(2, '0')}",
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.Medium
-                                    )
-                                    if (viewModel.seasonsList.size > 1) {
-                                        Spacer(modifier = Modifier.width(4.dp))
-                                        Text("⌄", fontSize = 14.sp)
-                                    }
-                                }
-
-                                IconButton(
-                                    onClick = { showAllEpisodesGrid = false },
-                                    modifier = Modifier.size(32.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.Close,
-                                        contentDescription = "Close All Episodes",
-                                        tint = TextPrimary,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                }
-                            }
-
-                            if (needsPaging) {
-                                LazyRow(
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(bottom = 12.dp)
-                                ) {
-                                    items(numPages) { pageIdx ->
-                                        val start = pageIdx * pageSz
-                                        val end = minOf(start + pageSz, allEps.size)
-                                        val firstNum = allEps[start].episodeNumber
-                                        val lastNum = allEps[end - 1].episodeNumber
-                                        val isSelectedPage = safeGridPage == pageIdx
-                                        Box(
-                                            modifier = Modifier
-                                                .clip(RoundedCornerShape(8.dp))
-                                                .background(if (isSelectedPage) Color(0xFF115E59) else Color(0xFF26262A))
-                                                .then(
-                                                    if (isSelectedPage) Modifier.border(1.dp, Color(0xFF2DD4BF), RoundedCornerShape(8.dp)) else Modifier
-                                                )
-                                                .clickable { gridPage = pageIdx }
-                                                .padding(horizontal = 12.dp, vertical = 6.dp),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Text(
-                                                text = "$firstNum–$lastNum",
-                                                color = if (isSelectedPage) Color(0xFF2DD4BF) else Color(0xFF9CA3AF),
-                                                fontWeight = if (isSelectedPage) FontWeight.Bold else FontWeight.Medium,
-                                                fontSize = 12.sp
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-
-                            val historyEntriesGrid by viewModel.historyList.collectAsState()
-                            val cleanSubIdGrid = subject.id.removePrefix("anifam_").removePrefix("moviebox_").removePrefix("castle_").removePrefix("mxplayer_")
-                            val epProgressMapGrid = remember(historyEntriesGrid, subject.id) {
-                                val map = mutableMapOf<Pair<Int, Int>, Float>()
-                                for (h in historyEntriesGrid) {
-                                    if (h.isTvShow && (h.subjectId == subject.id || h.subjectId == cleanSubIdGrid || h.id.contains("_${cleanSubIdGrid}_S"))) {
-                                        val frac = if (h.totalTime > 0L) (h.seeTime.toFloat() / h.totalTime.toFloat()).coerceIn(0f, 1f) else if (h.seeTime > 5000L) 0.25f else 0f
-                                        if (frac > 0f) {
-                                            val key = Pair(h.season, h.episode)
-                                            val prev = map[key] ?: 0f
-                                            if (frac > prev) map[key] = frac
-                                        }
-                                    }
-                                }
-                                map
-                            }
-
-                            Column(
-                                verticalArrangement = Arrangement.spacedBy(10.dp),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(bottom = 24.dp)
-                            ) {
-                                gridEpisodes.chunked(6).forEach { rowItems ->
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        rowItems.forEach { ep ->
-                                            val isCurrentEp = viewModel.currentEpisode?.episodeId == ep.episodeId
-                                            val epProgress = epProgressMapGrid[Pair(ep.seasonNumber, ep.episodeNumber)] ?: 0f
-                                            Card(
-                                                modifier = Modifier
-                                                    .weight(1f)
-                                                    .height(44.dp)
-                                                    .clickable { viewModel.selectEpisode(ep) },
-                                                shape = RoundedCornerShape(8.dp),
-                                                colors = CardDefaults.cardColors(
-                                                    containerColor = if (isCurrentEp) Color(0xFF115E59) else Color(0xFF222227)
-                                                )
-                                            ) {
-                                                Box(
-                                                    modifier = Modifier.fillMaxSize(),
-                                                    contentAlignment = Alignment.Center
-                                                ) {
-                                                    Text(
-                                                        text = ep.episodeNumber.toString().padStart(2, '0'),
-                                                        color = if (isCurrentEp) Color(0xFF2DD4BF) else Color.White,
-                                                        fontWeight = FontWeight.Bold,
-                                                        fontSize = 14.sp
-                                                    )
-                                                    if (!isCurrentEp && epProgress > 0f) {
-                                                        Box(
-                                                            modifier = Modifier
-                                                                .align(Alignment.BottomStart)
-                                                                .padding(horizontal = 6.dp, vertical = 3.dp)
-                                                                .fillMaxWidth(epProgress.coerceIn(0.18f, 1f))
-                                                                .height(2.5.dp)
-                                                                .clip(RoundedCornerShape(2.dp))
-                                                                .background(if (epProgress >= 0.85f) Color(0xFF2DD4BF) else AccentPink)
-                                                        )
-                                                    }
-                                                }
-                                            }
-                                        }
-                                        if (rowItems.size < 6) {
-                                            Spacer(modifier = Modifier.weight((6 - rowItems.size).toFloat()))
-                                        }
-                                    }
-                                }
-                            }
-                        } else {
-                        // 1. Title + Info > and Metadata Row
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(bottom = 12.dp)
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Text(
-                                    text = subject.name,
-                                    color = TextPrimary,
-                                    fontSize = 19.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f, fill = false)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = "Info ›",
-                                    color = TextSecondary,
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(6.dp))
-                                        .clickable { showInfoExpanded = true }
-                                        .padding(horizontal = 4.dp, vertical = 2.dp)
-                                )
-                            }
-                            Spacer(modifier = Modifier.height(6.dp))
-                            val curEp = viewModel.currentEpisode
-                            val epLabel = if (curEp != null) {
-                                val sNum = curEp.seasonNumber.takeIf { it > 0 } ?: viewModel.selectedSeason
-                                val sStr = sNum.toString().padStart(2, '0')
-                                val eStr = curEp.episodeNumber.toString().padStart(2, '0')
-                                "S$sStr • E$eStr"
-                            } else ""
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                if (!subject.rating.isNullOrBlank() && subject.rating != "Not available" && subject.rating != "0" && subject.rating != "0.0") {
-                                    Text(
-                                        text = "★ ${subject.rating}",
-                                        color = Color(0xFFFACC15),
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.SemiBold
-                                    )
-                                }
-                                val restMeta = buildList {
-                                    if (!subject.year.isNullOrBlank() && subject.year != "Not available") add(subject.year)
-                                    if (epLabel.isNotEmpty()) add(epLabel)
-                                    if (subject.isTvShow && viewModel.seasonsList.isNotEmpty()) {
-                                        val sc = viewModel.seasonsList.size
-                                        add("$sc ${if (sc == 1) "season" else "seasons"}")
-                                    }
-                                }
-                                if (restMeta.isNotEmpty()) {
-                                    Text(
-                                        text = restMeta.joinToString("  |  "),
-                                        color = TextSecondary,
-                                        fontSize = 12.sp,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            }
-                        }
-
-                        // 2. Action Pills Row: + Add to list, Share, Download
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(bottom = 16.dp)
-                        ) {
-                            Button(
-                                onClick = { viewModel.toggleFavorite(subject) },
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = if (isFavWatch) Color(0xFF115E59) else Color(0xFF222227)
-                                ),
-                                shape = RoundedCornerShape(24.dp),
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Icon(
-                                    imageVector = if (isFavWatch) Icons.Filled.Check else Icons.Filled.Add,
-                                    contentDescription = "Add to list",
-                                    tint = if (isFavWatch) Color(0xFF2DD4BF) else Color.White,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Spacer(modifier = Modifier.width(5.dp))
-                                Text(
-                                    text = if (isFavWatch) "In list" else "Add to list",
-                                    color = if (isFavWatch) Color(0xFF2DD4BF) else Color.White,
-                                    fontSize = 12.sp,
-                                    maxLines = 1,
-                                    softWrap = false
-                                )
-                            }
-
-                            Button(
-                                onClick = {
-                                    val send = Intent(Intent.ACTION_SEND).apply {
-                                        type = "text/plain"
-                                        putExtra(
-                                            Intent.EXTRA_TEXT,
-                                            "Watching ${subject.name} on AniKuroi\nDownload AniKuroi: https://anyfilm.pages.dev/"
-                                        )
-                                    }
-                                    context.startActivity(Intent.createChooser(send, "Share"))
-                                },
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF222227)),
-                                shape = RoundedCornerShape(24.dp),
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.Share,
-                                    contentDescription = "Share",
-                                    tint = Color.White,
-                                    modifier = Modifier.size(15.dp)
-                                )
-                                Spacer(modifier = Modifier.width(5.dp))
-                                Text("Share", color = Color.White, fontSize = 12.sp, maxLines = 1)
-                            }
-
-                            Button(
-                                onClick = {
-                                    if (subject.isTvShow && viewModel.episodesList.isNotEmpty()) {
-                                        isDownloadSelectionMode = !isDownloadSelectionMode
-                                        selectedDownloadEpisodes.clear()
-                                    } else {
-                                        showPlayerDownloadQualitySheet = true
-                                    }
-                                },
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = if (isDownloadSelectionMode) Color(0xFF115E59) else Color(0xFF222227)
-                                ),
-                                shape = RoundedCornerShape(24.dp),
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.Download,
-                                    contentDescription = "Download",
-                                    tint = if (isDownloadSelectionMode) Color(0xFF2DD4BF) else Color.White,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Spacer(modifier = Modifier.width(5.dp))
-                                Text(
-                                    text = "Download",
-                                    color = if (isDownloadSelectionMode) Color(0xFF2DD4BF) else Color.White,
-                                    fontSize = 12.sp,
-                                    maxLines = 1,
-                                    softWrap = false
-                                )
-                            }
-                        }
-
-                        // 3. Resources Header (no "Uploaded by" text) + Audio / Season dropdown pills
-                        Text(
-                            text = "Resources",
-                            color = TextPrimary,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(bottom = 10.dp)
-                        )
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState())
-                                .padding(bottom = 14.dp)
-                        ) {
-                            // Resource trigger button
-                            if (effectiveDetectors.isNotEmpty()) {
-                                Button(
-                                    onClick = { activeSheet = "language" },
-                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF222227)),
-                                    shape = RoundedCornerShape(8.dp),
-                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
-                                ) {
-                                    val currentDub = viewModel.selectedResource?.name ?: effectiveDetectors.firstOrNull()?.name ?: if (viewModel.isAniFam) "Sub" else "Audio"
-                                    Text(
-                                        text = "$currentDub ▾",
-                                        color = Color.White,
-                                        fontSize = 13.sp
-                                    )
-                                }
-                            }
-
-                            // Season trigger button (only for TV Shows, hidden for AniFam)
-                            if (subject.isTvShow && viewModel.seasonsList.isNotEmpty() && !viewModel.isAniFam) {
-                                Button(
-                                    onClick = { activeSheet = "season" },
-                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF222227)),
-                                    shape = RoundedCornerShape(8.dp),
-                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
-                                ) {
-                                    Text(
-                                        text = "Season ${viewModel.selectedSeason.toString().padStart(2, '0')} ▾",
-                                        color = Color.White,
-                                        fontSize = 13.sp
-                                    )
-                                }
-                            }
-
-                            // Audio/Language track button when PikaShow server provides multiple languages
-                            if (subject.id.startsWith("pikashow_") && playInfo.streamList.size > 1) {
-                                val activeAudioLabel = (selectedStream?.quality ?: playInfo.streamList.firstOrNull()?.quality ?: "Audio")
-                                    .substringBefore(" • ")
-                                    .removePrefix("Auto (").removeSuffix(")")
-                                Button(
-                                    onClick = { activeSheet = "quality" },
-                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF222227)),
-                                    shape = RoundedCornerShape(8.dp),
-                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
-                                ) {
-                                    Text(
-                                        text = "$activeAudioLabel ▾",
-                                        color = Color.White,
-                                        fontSize = 13.sp
-                                    )
-                                }
-                            }
-
-                            // W2G Watch Party Button (AniFam only)
-                            if (viewModel.isAniFam) {
-                                var showCreateW2GDialog by remember { mutableStateOf(false) }
-                                var showAuthSheet by remember { mutableStateOf(false) }
-                                var createdRoomCode by remember { mutableStateOf<String?>(null) }
-                                var isCreatingW2G by remember { mutableStateOf(false) }
-
-                                androidx.compose.runtime.LaunchedEffect(viewModel.isLoggedIn) {
-                                    if (viewModel.isLoggedIn) {
-                                        showAuthSheet = false
-                                    }
-                                }
-
-                                Button(
-                                    onClick = {
-                                        if (!viewModel.isLoggedIn) {
-                                            showAuthSheet = true
-                                            return@Button
-                                        }
-                                        if (viewModel.activeW2GRoom != null) {
-                                            Toast.makeText(context, "Already in Watch Party (${viewModel.activeW2GRoom?.public_id})", Toast.LENGTH_SHORT).show()
-                                        } else {
-                                            isCreatingW2G = true
-                                            viewModel.createW2GRoomForCurrentEpisode(
-                                                onSuccess = { code ->
-                                                    isCreatingW2G = false
-                                                    createdRoomCode = code
-                                                    showCreateW2GDialog = true
-                                                },
-                                                onError = { err ->
-                                                    isCreatingW2G = false
-                                                    if (err == "AUTH_REQUIRED") {
-                                                        showAuthSheet = true
-                                                    } else if (err != "ACTIVE_ROOM_EXISTS") {
-                                                        Toast.makeText(context, err, Toast.LENGTH_SHORT).show()
-                                                    }
-                                                }
-                                            )
-                                        }
-                                    },
-                                    shape = RoundedCornerShape(8.dp),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = if (viewModel.activeW2GRoom != null) AccentPink else Color(0xFF2D2D30)
-                                    ),
-                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
-                                ) {
-                                    if (isCreatingW2G) {
-                                        CircularProgressIndicator(color = Color.White, modifier = Modifier.size(16.dp))
-                                    } else {
-                                        Icon(
-                                            imageVector = Icons.Filled.Groups,
-                                            contentDescription = "Watch Together",
-                                            tint = Color.White,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text(
-                                            text = if (viewModel.activeW2GRoom != null) "In Party" else "W2G",
-                                            color = Color.White,
-                                            fontSize = 13.sp,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                    }
-                                }
-
-                                if (showAuthSheet) {
-                                    androidx.compose.ui.window.Dialog(
-                                        onDismissRequest = { showAuthSheet = false },
-                                        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
-                                    ) {
-                                        Surface(
-                                            modifier = Modifier.fillMaxSize(),
-                                            color = ObsidianDark
-                                        ) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .fillMaxSize()
-                                                    .statusBarsPadding()
-                                                    .navigationBarsPadding()
-                                                    .padding(16.dp)
-                                            ) {
-                                                AuthSheet(
-                                                    viewModel = viewModel,
-                                                    onDismiss = { showAuthSheet = false }
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-
-                                if (showCreateW2GDialog && createdRoomCode != null) {
-                                    AlertDialog(
-                                        onDismissRequest = { showCreateW2GDialog = false },
-                                        containerColor = ObsidianCard,
-                                        title = {
-                                            Text(
-                                                text = "Watch Party Created!",
-                                                color = TextPrimary,
-                                                fontWeight = FontWeight.Bold,
-                                                fontSize = 18.sp
-                                            )
-                                        },
-                                        text = {
-                                            Column {
-                                                Text(
-                                                    text = "Share this Room Code with your friends:",
-                                                    color = TextSecondary,
-                                                    fontSize = 13.sp
-                                                )
-                                                Spacer(modifier = Modifier.height(12.dp))
-                                                Surface(
-                                                    color = ObsidianDark,
-                                                    shape = RoundedCornerShape(8.dp),
-                                                    modifier = Modifier.fillMaxWidth()
-                                                ) {
-                                                    Row(
-                                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                                                        verticalAlignment = Alignment.CenterVertically,
-                                                        horizontalArrangement = Arrangement.SpaceBetween
-                                                    ) {
-                                                        Text(
-                                                            text = createdRoomCode!!,
-                                                            color = AccentPink,
-                                                            fontWeight = FontWeight.Bold,
-                                                            fontSize = 18.sp,
-                                                            letterSpacing = 2.sp
-                                                        )
-                                                        IconButton(
-                                                            onClick = {
-                                                                val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
-                                                                val clip = android.content.ClipData.newPlainText("Room Code", createdRoomCode)
-                                                                clipboard?.setPrimaryClip(clip)
-                                                                Toast.makeText(context, "Room Code copied!", Toast.LENGTH_SHORT).show()
-                                                            }
-                                                        ) {
-                                                            Icon(Icons.Filled.ContentCopy, contentDescription = "Copy", tint = TextPrimary)
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        },
-                                        confirmButton = {
-                                            Button(
-                                                onClick = { showCreateW2GDialog = false },
-                                                colors = ButtonDefaults.buttonColors(containerColor = AccentPink)
-                                            ) {
-                                                Text("Start Watching", fontWeight = FontWeight.Bold)
-                                            }
-                                        }
-                                    )
-                                }
-
-                                if (viewModel.showActiveRoomDialog && viewModel.activeExistingW2GRoom != null) {
-                                    val existing = viewModel.activeExistingW2GRoom!!
-                                    AlertDialog(
-                                        onDismissRequest = { viewModel.showActiveRoomDialog = false },
-                                        containerColor = ObsidianCard,
-                                        title = {
-                                            Text(
-                                                text = "Active Watch Party Found",
-                                                color = Color.White,
-                                                fontWeight = FontWeight.Bold,
-                                                fontSize = 18.sp
-                                            )
-                                        },
-                                        text = {
-                                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                                Text(
-                                                    text = "You already have an active room on the server. AniFam requires ending your previous room before creating a new one.",
-                                                    color = Color.White.copy(alpha = 0.8f),
-                                                    fontSize = 13.sp
-                                                )
-                                                Surface(
-                                                    color = Color(0xFF1E1E24),
-                                                    shape = RoundedCornerShape(8.dp)
-                                                ) {
-                                                    Column(modifier = Modifier.padding(12.dp)) {
-                                                        Text(
-                                                            text = existing.anime?.title ?: existing.name ?: "My Room",
-                                                            color = AccentPink,
-                                                            fontWeight = FontWeight.Bold,
-                                                            fontSize = 14.sp
-                                                        )
-                                                        Text(
-                                                            text = "Episode ${existing.episode?.episodeNumber ?: 1} • Code: ${existing.public_id}",
-                                                            color = Color.White.copy(alpha = 0.6f),
-                                                            fontSize = 12.sp
-                                                        )
-                                                    }
-                                                }
-                                            }
-                                        },
-                                        confirmButton = {
-                                            Button(
-                                                onClick = {
-                                                    viewModel.showActiveRoomDialog = false
-                                                    isCreatingW2G = true
-                                                    viewModel.endExistingAndCreateNewW2GRoom(
-                                                        existingRoomId = existing.public_id,
-                                                        onSuccess = { code ->
-                                                            isCreatingW2G = false
-                                                            createdRoomCode = code
-                                                            showCreateW2GDialog = true
-                                                        },
-                                                        onError = { err ->
-                                                            isCreatingW2G = false
-                                                            Toast.makeText(context, err, Toast.LENGTH_SHORT).show()
-                                                        }
-                                                    )
-                                                },
-                                                colors = ButtonDefaults.buttonColors(containerColor = AccentPink)
-                                            ) {
-                                                Text("End Old & Create New")
-                                            }
-                                        },
-                                        dismissButton = {
-                                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                                TextButton(
-                                                    onClick = { viewModel.showActiveRoomDialog = false }
-                                                ) {
-                                                    Text("Cancel", color = Color.White.copy(alpha = 0.6f))
-                                                }
-                                                Button(
-                                                    onClick = {
-                                                        viewModel.showActiveRoomDialog = false
-                                                        viewModel.rejoinExistingW2GRoom(
-                                                            roomId = existing.public_id,
-                                                            onSuccess = {
-                                                                Toast.makeText(context, "Rejoined party as host!", Toast.LENGTH_SHORT).show()
-                                                            },
-                                                            onError = { err ->
-                                                                Toast.makeText(context, err, Toast.LENGTH_SHORT).show()
-                                                            }
-                                                        )
-                                                    },
-                                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2D2D30))
-                                                ) {
-                                                    Text("Rejoin Room", color = Color.White)
-                                                }
-                                            }
-                                        }
-                                    )
-                                }
-                            }
-                        }
-
-                        // Quality Option Selector (Only visible in Download Selection Mode)
-                        if (isDownloadSelectionMode && subject.isTvShow) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 10.dp),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                val activeSeasonInfo = subject.seasonList.find { it.season == viewModel.selectedSeason }
-                                val seasonResolutions = activeSeasonInfo?.resolutions?.takeIf { it.isNotEmpty() }?.sorted()?.map { "${it}p" }
-                                val downloadQualities = if (viewModel.isAniFam) listOf("360p", "720p", "1080p") else (seasonResolutions ?: listOf("480p", "720p", "1080p"))
-
-                                androidx.compose.runtime.LaunchedEffect(downloadQualities) {
-                                    if (downloadQualities.isNotEmpty() && !downloadQualities.any { it.equals(selectedDownloadQuality, ignoreCase = true) }) {
-                                        selectedDownloadQuality = downloadQualities.last()
-                                    }
-                                }
-
-                                downloadQualities.forEach { q ->
-                                    val isSelected = selectedDownloadQuality.equals(q, ignoreCase = true)
-                                    Box(
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(8.dp))
-                                            .background(if (isSelected) Color(0xFF115E59) else Color(0xFF26262A))
-                                            .then(
-                                                if (isSelected) Modifier.border(1.dp, Color(0xFF2DD4BF), RoundedCornerShape(8.dp)) else Modifier
-                                            )
-                                            .clickable {
-                                                if (!selectedDownloadQuality.equals(q, ignoreCase = true)) {
-                                                    selectedDownloadQuality = q
-                                                    selectedDownloadEpisodes.clear()
-                                                }
-                                            }
-                                            .padding(horizontal = 16.dp, vertical = 7.dp),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text(
-                                            text = q.uppercase(),
-                                            color = if (isSelected) Color(0xFF2DD4BF) else Color(0xFF9CA3AF),
-                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                            fontSize = 13.sp
-                                        )
-                                    }
-                                }
-                            }
-                        }
-
-                        if (subject.isTvShow) {
-                            if (isDownloadSelectionMode && viewModel.episodesList.isNotEmpty()) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(bottom = 10.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = "Select Episodes (${selectedDownloadEpisodes.size})",
-                                        color = TextPrimary,
-                                        fontSize = 15.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                    Box(
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(8.dp))
-                                            .background(Color(0xFF3B1818))
-                                            .clickable {
-                                                isDownloadSelectionMode = false
-                                                selectedDownloadEpisodes.clear()
-                                            }
-                                            .padding(horizontal = 12.dp, vertical = 5.dp)
-                                    ) {
-                                        Text(
-                                            text = "Cancel",
-                                            color = Color(0xFFEF4444),
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                    }
-                                }
-                            }
-
-                            if (isDownloadSelectionMode) {
-                                val activeSeasonInfo = subject.seasonList.find { it.season == viewModel.selectedSeason }
-                                val currentResDigits = selectedDownloadQuality.filter { it.isDigit() }
-                                val maxEpForQuality = activeSeasonInfo?.resolutionEpCounts?.get(currentResDigits) ?: activeSeasonInfo?.resolutionEpCounts?.get(selectedDownloadQuality.lowercase())
-                                val availableEpisodesForQuality = androidx.compose.runtime.remember(viewModel.episodesList, selectedDownloadQuality, activeSeasonInfo) {
-                                    if (maxEpForQuality != null && maxEpForQuality > 0) {
-                                        viewModel.episodesList.filter { it.episodeNumber <= maxEpForQuality }
-                                    } else {
-                                        viewModel.episodesList
-                                    }
-                                }
-
-                                // Multi-select download list (Filtered by selected video quality)
-                                Column(
-                                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                                    modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp)
-                                ) {
-                                    availableEpisodesForQuality.forEach { ep ->
-                                        val isSelected = selectedDownloadEpisodes.any { it.episodeId == ep.episodeId }
-                                        Card(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .clickable {
-                                                    if (isSelected) {
-                                                        selectedDownloadEpisodes.removeAll { it.episodeId == ep.episodeId }
-                                                    } else {
-                                                        selectedDownloadEpisodes.add(ep)
-                                                    }
-                                                },
-                                            shape = RoundedCornerShape(10.dp),
-                                            colors = CardDefaults.cardColors(
-                                                containerColor = if (isSelected) Color(0xFF271B1B) else Color(0xFF1E1E22)
-                                            ),
-                                            border = if (isSelected) androidx.compose.foundation.BorderStroke(1.dp, AccentPink) else null
-                                        ) {
-                                            Row(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                                                horizontalArrangement = Arrangement.SpaceBetween,
-                                                verticalAlignment = Alignment.CenterVertically
-                                            ) {
-                                                // Left Side: Episode Name only (Clean, no length, no size)
-                                                Text(
-                                                    text = "Episode ${ep.episodeNumber.toString().padStart(2, '0')}",
-                                                    color = Color.White,
-                                                    fontSize = 15.sp,
-                                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
-                                                )
-
-                                                // Right Side: Circle indicator (Turns Red when clicked)
-                                                Box(
-                                                    modifier = Modifier
-                                                        .size(24.dp)
-                                                        .clip(CircleShape)
-                                                        .background(if (isSelected) AccentPink else Color.Transparent)
-                                                        .then(
-                                                            if (!isSelected) {
-                                                                Modifier.border(2.dp, Color(0xFF6B7280), CircleShape)
-                                                            } else {
-                                                                Modifier
-                                                            }
-                                                        ),
-                                                    contentAlignment = Alignment.Center
-                                                ) {
-                                                    if (isSelected) {
-                                                        Icon(
-                                                            imageVector = Icons.Filled.Check,
-                                                            contentDescription = "Selected",
-                                                            tint = Color.White,
-                                                            modifier = Modifier.size(16.dp)
-                                                        )
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            } else {
-                                // Normal 4-Column Watch Grid (with range chips for long series > 50 episodes)
-                                val allEpisodes = viewModel.episodesList
-                                val pageSize = if (allEpisodes.size > 200) 100 else 50
-                                val usePaging = allEpisodes.size > 50
-                                val totalPages = if (usePaging) (allEpisodes.size + pageSize - 1) / pageSize else 1
-                                var selectedEpPage by remember(subject.id, viewModel.selectedSeason, allEpisodes.size) {
-                                    val curIdx = allEpisodes.indexOfFirst { it.episodeId == viewModel.currentEpisode?.episodeId }
-                                    mutableStateOf(if (curIdx >= 0 && usePaging) curIdx / pageSize else 0)
-                                }
-                                androidx.compose.runtime.LaunchedEffect(viewModel.currentEpisode?.episodeId, allEpisodes.size) {
-                                    if (usePaging) {
-                                        val curIdx = allEpisodes.indexOfFirst { it.episodeId == viewModel.currentEpisode?.episodeId }
-                                        if (curIdx >= 0) {
-                                            selectedEpPage = curIdx / pageSize
-                                        }
-                                    }
-                                }
-
-                                if (usePaging) {
-                                    val rangeListState = androidx.compose.foundation.lazy.rememberLazyListState()
-                                    androidx.compose.runtime.LaunchedEffect(selectedEpPage) {
-                                        if (selectedEpPage in 0 until totalPages) {
-                                            rangeListState.animateScrollToItem(selectedEpPage)
-                                        }
-                                    }
-                                    LazyRow(
-                                        state = rangeListState,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(bottom = 12.dp)
-                                    ) {
-                                        items(totalPages) { pageIdx ->
-                                            val start = pageIdx * pageSize
-                                            val end = minOf(start + pageSize, allEpisodes.size)
-                                            val firstNum = allEpisodes[start].episodeNumber
-                                            val lastNum = allEpisodes[end - 1].episodeNumber
-                                            val isSelectedPage = selectedEpPage == pageIdx
-                                            Box(
-                                                modifier = Modifier
-                                                    .clip(RoundedCornerShape(8.dp))
-                                                    .background(if (isSelectedPage) Color(0xFF115E59) else Color(0xFF26262A))
-                                                    .then(
-                                                        if (isSelectedPage) Modifier.border(1.dp, Color(0xFF2DD4BF), RoundedCornerShape(8.dp)) else Modifier
-                                                    )
-                                                    .clickable { selectedEpPage = pageIdx }
-                                                    .padding(horizontal = 12.dp, vertical = 6.dp),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Text(
-                                                    text = "$firstNum–$lastNum",
-                                                    color = if (isSelectedPage) Color(0xFF2DD4BF) else Color(0xFF9CA3AF),
-                                                    fontWeight = if (isSelectedPage) FontWeight.Bold else FontWeight.Medium,
-                                                    fontSize = 12.sp
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-
-                                val safePage = selectedEpPage.coerceIn(0, (totalPages - 1).coerceAtLeast(0))
-                                val displayedEpisodes = if (usePaging) {
-                                    val start = safePage * pageSize
-                                    val end = minOf(start + pageSize, allEpisodes.size)
-                                    allEpisodes.subList(start, end)
-                                } else {
-                                    allEpisodes
-                                }
-                                val historyEntries by viewModel.historyList.collectAsState()
-                                val cleanSubIdForHistory = subject.id.removePrefix("anifam_").removePrefix("moviebox_").removePrefix("castle_").removePrefix("mxplayer_")
-                                val epProgressMap = remember(historyEntries, subject.id) {
-                                    val map = mutableMapOf<Pair<Int, Int>, Float>()
-                                    for (h in historyEntries) {
-                                        if (h.isTvShow && (h.subjectId == subject.id || h.subjectId == cleanSubIdForHistory || h.id.contains("_${cleanSubIdForHistory}_S"))) {
-                                            val frac = if (h.totalTime > 0L) (h.seeTime.toFloat() / h.totalTime.toFloat()).coerceIn(0f, 1f) else if (h.seeTime > 5000L) 0.25f else 0f
-                                            if (frac > 0f) {
-                                                val key = Pair(h.season, h.episode)
-                                                val prev = map[key] ?: 0f
-                                                if (frac > prev) map[key] = frac
-                                            }
-                                        }
-                                    }
-                                    map
-                                }
-                                LazyRow(
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(bottom = 20.dp)
-                                ) {
-                                    item {
-                                        Card(
-                                            modifier = Modifier
-                                                .width(56.dp)
-                                                .height(46.dp)
-                                                .clickable { showAllEpisodesGrid = true },
-                                            shape = RoundedCornerShape(8.dp),
-                                            colors = CardDefaults.cardColors(containerColor = Color(0xFF222227))
-                                        ) {
-                                            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                                Text("All", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                                            }
-                                        }
-                                    }
-                                    items(displayedEpisodes, key = { it.episodeId }) { ep ->
-                                        val isCurrentEp = viewModel.currentEpisode?.episodeId == ep.episodeId
-                                        val epProgress = epProgressMap[Pair(ep.seasonNumber, ep.episodeNumber)] ?: 0f
-                                        Card(
-                                            modifier = Modifier
-                                                .width(56.dp)
-                                                .height(46.dp)
-                                                .clickable { viewModel.selectEpisode(ep) },
-                                            shape = RoundedCornerShape(8.dp),
-                                            colors = CardDefaults.cardColors(
-                                                containerColor = if (isCurrentEp) Color(0xFF115E59) else Color(0xFF222227)
-                                            )
-                                        ) {
-                                            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                                Text(
-                                                    text = ep.episodeNumber.toString().padStart(2, '0'),
-                                                    color = if (isCurrentEp) Color(0xFF2DD4BF) else Color.White,
-                                                    fontWeight = FontWeight.Bold,
-                                                    fontSize = 14.sp
-                                                )
-                                                if (!isCurrentEp && epProgress > 0f) {
-                                                    Box(
-                                                        modifier = Modifier
-                                                            .align(Alignment.BottomStart)
-                                                            .padding(horizontal = 6.dp, vertical = 3.dp)
-                                                            .fillMaxWidth(epProgress.coerceIn(0.18f, 1f))
-                                                            .height(2.5.dp)
-                                                            .clip(RoundedCornerShape(2.dp))
-                                                            .background(if (epProgress >= 0.85f) Color(0xFF2DD4BF) else AccentPink)
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-
-                            // 5. More Like This Row (reusing existing recommendations, excluding current show)
-                            val filteredRecs = remember(viewModel.detailRecommendations, subject.id) {
-                                viewModel.detailRecommendations.filter { rec ->
-                                    rec.id != subject.id && !rec.name.equals(subject.name, ignoreCase = true)
-                                }
-                            }
-                            if (filteredRecs.isNotEmpty()) {
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text(
-                                    text = "More Like This",
-                                    color = TextPrimary,
-                                    fontSize = 16.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(bottom = 10.dp)
-                                )
-                                LazyRow(
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                    modifier = Modifier.padding(bottom = 24.dp)
-                                ) {
-                                    items(filteredRecs, key = { it.id }) { recMovie ->
-                                        MovieGridItem(recMovie, titleMaxLines = 2) {
-                                            viewModel.playInfo = null
-                                            viewModel.selectSubject(recMovie)
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        }
-                        if (isDownloadSelectionMode && subject.isTvShow) {
-                            Spacer(modifier = Modifier.height(92.dp))
-                        }
-                        Spacer(modifier = Modifier.navigationBarsPadding())
-                    }
-            }
-
-            // Sticky Bottom Action Bar for Download All / Selected (Always visible on screen, no need to scroll to bottom!)
-            if (activeSheet == null && viewModel.activeW2GRoom == null && isDownloadSelectionMode && subject.isTvShow) {
-                Card(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .navigationBarsPadding()
-                        .padding(12.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFF232328)),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 10.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        // Select All toggle
-                        val activeSeasonInfoBottom = subject.seasonList.find { it.season == viewModel.selectedSeason }
-                        val currentResDigitsBottom = selectedDownloadQuality.filter { it.isDigit() }
-                        val maxEpForQualityBottom = activeSeasonInfoBottom?.resolutionEpCounts?.get(currentResDigitsBottom) ?: activeSeasonInfoBottom?.resolutionEpCounts?.get(selectedDownloadQuality.lowercase())
-                        val availableEpisodesBottom = if (maxEpForQualityBottom != null && maxEpForQualityBottom > 0) {
-                            viewModel.episodesList.filter { it.episodeNumber <= maxEpForQualityBottom }
-                        } else {
-                            viewModel.episodesList
-                        }
-
-                        val allSelected = selectedDownloadEpisodes.size == availableEpisodesBottom.size && availableEpisodesBottom.isNotEmpty()
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .clickable {
-                                    if (allSelected) {
-                                        selectedDownloadEpisodes.clear()
-                                    } else {
-                                        selectedDownloadEpisodes.clear()
-                                        selectedDownloadEpisodes.addAll(availableEpisodesBottom)
-                                    }
-                                }
-                                .padding(6.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(22.dp)
-                                    .clip(CircleShape)
-                                    .background(if (allSelected) AccentPink else Color.Transparent)
-                                    .then(
-                                        if (!allSelected) Modifier.border(2.dp, Color(0xFF9CA3AF), CircleShape) else Modifier
-                                    ),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                if (allSelected) {
-                                    Icon(
-                                        imageVector = Icons.Filled.Check,
-                                        contentDescription = "All Selected",
-                                        tint = Color.White,
-                                        modifier = Modifier.size(15.dp)
-                                    )
-                                }
-                            }
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = "Select All",
-                                color = Color.White,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
-
-                        // Prominent Download Button
-                        Button(
-                            onClick = {
-                                if (selectedDownloadEpisodes.isNotEmpty()) {
-                                    val listToDownload = selectedDownloadEpisodes.toList()
-                                    viewModel.downloadEpisodesBatch(context, listToDownload, targetQuality = selectedDownloadQuality)
-                                    isDownloadSelectionMode = false
-                                    selectedDownloadEpisodes.clear()
-                                } else {
-                                    Toast.makeText(context, "Please select at least 1 episode", Toast.LENGTH_SHORT).show()
-                                }
-                            },
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = if (selectedDownloadEpisodes.isNotEmpty()) AccentPink else Color(0xFF3F3F46)
-                            ),
-                            shape = RoundedCornerShape(8.dp),
-                            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.Download,
-                                contentDescription = "Download",
-                                tint = Color.White,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = if (selectedDownloadEpisodes.isNotEmpty()) "Download (${selectedDownloadEpisodes.size})" else "Download",
-                                color = Color.White,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
+PlayerPortraitDetailsPanel()
 
         } // Close screen-wrapping Column
 
 
         // Custom Slide-Up 2-Column Grid Bottom Sheet Overlay (Root Level)
-        if (activeSheet != null && isFullscreen) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.6f))
-                    .clickable { activeSheet = null }
-            ) {
-                if (activeSheet == "episodes") {
-                    // Fullscreen Right Slide-In Side Sheet (Matches Reference Image 4 & Detail Page)
-                    Card(
-                        modifier = Modifier
-                            .align(Alignment.CenterEnd)
-                            .fillMaxHeight()
-                            .width(360.dp)
-                            .clickable(enabled = false) {},
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFF141418)),
-                        shape = RoundedCornerShape(topStart = 16.dp, bottomStart = 16.dp)
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .statusBarsPadding()
-                                .navigationBarsPadding()
-                                .padding(16.dp)
-                        ) {
-                            // Header: Icon + Episodes + Count + Close Button
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Filled.PlaylistPlay,
-                                        contentDescription = null,
-                                        tint = Color.White,
-                                        modifier = Modifier.size(24.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(
-                                        text = "Episodes",
-                                        color = Color.White,
-                                        fontSize = 18.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Surface(
-                                        shape = RoundedCornerShape(12.dp),
-                                        color = Color.White.copy(alpha = 0.15f)
-                                    ) {
-                                        Text(
-                                            text = "${viewModel.episodesList.size}",
-                                            color = Color.White,
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                                        )
-                                    }
-                                }
-                                IconButton(onClick = { activeSheet = null }) {
-                                    Icon(Icons.Filled.Close, contentDescription = "Close", tint = Color.White)
-                                }
-                            }
-
-                            // Season Selector Chips (if > 1 season)
-                            if (viewModel.seasonsList.size > 1) {
-                                LazyRow(
-                                    modifier = Modifier.padding(vertical = 10.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    items(viewModel.seasonsList) { seasonNum ->
-                                        val isSel = viewModel.selectedSeason == seasonNum
-                                        Surface(
-                                            shape = RoundedCornerShape(16.dp),
-                                            color = if (isSel) AccentPink else Color(0xFF222228),
-                                            modifier = Modifier
-                                                .clip(RoundedCornerShape(16.dp))
-                                                .clickable { viewModel.loadEpisodesForSeason(seasonNum) }
-                                        ) {
-                                            Text(
-                                                text = "Season $seasonNum",
-                                                color = Color.White,
-                                                fontSize = 12.sp,
-                                                fontWeight = FontWeight.Medium,
-                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                                            )
-                                        }
-                                    }
-                                }
-                            } else {
-                                Spacer(modifier = Modifier.height(10.dp))
-                            }
-
-                            // Episodes List
-                            val epListState = androidx.compose.foundation.lazy.rememberLazyListState()
-                            LaunchedEffect(viewModel.selectedSeason) {
-                                epListState.scrollToItem(0)
-                            }
-                            LazyColumn(
-                                state = epListState,
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .weight(1f)
-                            ) {
-                                items(viewModel.episodesList) { ep ->
-                                    val isCurrent = viewModel.currentEpisode?.let { cur ->
-                                        cur.episodeNumber == ep.episodeNumber && cur.seasonNumber == ep.seasonNumber
-                                    } == true
-                                    Surface(
-                                        shape = RoundedCornerShape(10.dp),
-                                        color = if (isCurrent) Color(0xFF222228) else Color(0xFF19191D),
-                                        border = if (isCurrent) BorderStroke(1.5.dp, AccentPink) else null,
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clip(RoundedCornerShape(10.dp))
-                                            .clickable {
-                                                viewModel.selectEpisode(ep)
-                                                activeSheet = null
-                                            }
-                                    ) {
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(horizontal = 10.dp, vertical = 8.dp),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            // Content Poster / Episode Still Thumbnail (Matches Detail Page)
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(width = 76.dp, height = 48.dp)
-                                                    .clip(RoundedCornerShape(6.dp))
-                                                    .background(Color(0xFF26262E)),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                val thumbModel = ep.stillPath.ifEmpty { subject.poster }
-                                                if (thumbModel.isNotEmpty()) {
-                                                    AsyncImage(
-                                                        model = thumbModel,
-                                                        contentDescription = ep.title,
-                                                        contentScale = ContentScale.Crop,
-                                                        modifier = Modifier.fillMaxSize()
-                                                    )
-                                                }
-                                                if (isCurrent) {
-                                                    Box(
-                                                        modifier = Modifier
-                                                            .fillMaxSize()
-                                                            .background(Color.Black.copy(alpha = 0.45f)),
-                                                        contentAlignment = Alignment.Center
-                                                    ) {
-                                                        Icon(
-                                                            imageVector = Icons.Filled.PlayArrow,
-                                                            contentDescription = "Playing",
-                                                            tint = Color.White,
-                                                            modifier = Modifier.size(24.dp)
-                                                        )
-                                                    }
-                                                }
-                                            }
-                                            Spacer(modifier = Modifier.width(12.dp))
-                                            Column(modifier = Modifier.weight(1f)) {
-                                                Text(
-                                                    text = "Episode ${ep.episodeNumber}",
-                                                    color = if (isCurrent) AccentPink else AccentAmber,
-                                                    fontSize = 11.sp,
-                                                    fontWeight = FontWeight.Bold
-                                                )
-                                                Spacer(modifier = Modifier.height(2.dp))
-                                                val titleText = if (ep.title.isNotBlank()) ep.title else "Episode ${ep.episodeNumber}"
-                                                Text(
-                                                    text = titleText,
-                                                    color = Color.White,
-                                                    fontSize = 13.sp,
-                                                    fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis
-                                                )
-                                            }
-                                            if (isCurrent) {
-                                                Spacer(modifier = Modifier.width(6.dp))
-                                                Icon(
-                                                    imageVector = Icons.Filled.PlayCircleFilled,
-                                                    contentDescription = "Playing",
-                                                    tint = AccentPink,
-                                                    modifier = Modifier.size(24.dp)
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                } else {
-                val isPlayerSheet = isFullscreen && (activeSheet == "subtitle" || activeSheet == "quality" || activeSheet == "speed" || activeSheet == "language" || activeSheet == "season" || activeSheet == "player_settings")
-                Card(
-                    modifier = Modifier
-                        .align(if (isPlayerSheet) Alignment.Center else Alignment.BottomCenter)
-                        .padding(if (isPlayerSheet) 24.dp else 0.dp)
-                        .fillMaxWidth(if (isPlayerSheet) 0.6f else 1f)
-                        .fillMaxHeight(if (isPlayerSheet) 0.85f else 0.6f)
-                        .clickable(enabled = false) {}, // prevent click-through
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFF1E1E20)),
-                    shape = if (isPlayerSheet) RoundedCornerShape(16.dp) else RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .then(if (!isPlayerSheet) Modifier.navigationBarsPadding() else Modifier)
-                            .padding(20.dp)
-                    ) {
-                        // Header row
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = when (activeSheet) {
-                                    "player_settings" -> "Playback Settings"
-                                    "language" -> "Select language"
-                                    "season" -> "${viewModel.seasonsList.size} seasons"
-                                    "subtitle" -> "Select subtitle"
-                                    "quality" -> "Select quality"
-                                    "speed" -> "Playback speed"
-                                    "episodes" -> "All episodes"
-                                    else -> ""
-                                },
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFFE2E8F0)
-                            )
-                            IconButton(onClick = { activeSheet = null }) {
-                                Icon(Icons.Filled.Close, contentDescription = "Close", tint = Color(0xFF94A3B8))
-                            }
-                        }
-                        
-                        if (activeSheet == "player_settings") {
-                            Column(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                // 0. Cast to TV
-                                var castButton2 by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<androidx.mediarouter.app.MediaRouteButton?>(null) }
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clickable { castButton2?.performClick() }
-                                        .padding(vertical = 12.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Icon(Icons.Filled.Tv, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
-                                        Spacer(modifier = Modifier.width(16.dp))
-                                        Text("Cast to TV", color = Color.White, fontSize = 14.sp)
-                                        AndroidView(
-                                            factory = { ctx ->
-                                                val themeCtx = android.view.ContextThemeWrapper(ctx, androidx.appcompat.R.style.Theme_AppCompat)
-                                                androidx.mediarouter.app.MediaRouteButton(themeCtx).apply {
-                                                    com.google.android.gms.cast.framework.CastButtonFactory.setUpMediaRouteButton(themeCtx, this)
-                                                    castButton2 = this
-                                                    alpha = 0f
-                                                }
-                                            },
-                                            modifier = Modifier.size(1.dp)
-                                        )
-                                    }
-                                    Text(
-                                        text = if (isCastConnected) "Connected (Playing on TV)" else "Not connected",
-                                        color = if (isCastConnected) Color(0xFF10B981) else AccentPink,
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                }
-
-                                // 1. Audio Dub Language
-                                val currentDub = viewModel.selectedResource?.name ?: if (viewModel.isAniFam) "Sub" else "Original"
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clickable { activeSheet = "language" }
-                                        .padding(vertical = 12.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Icon(Icons.Filled.VolumeUp, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
-                                        Spacer(modifier = Modifier.width(16.dp))
-                                        Text(if (viewModel.isAniFam) "Audio / Track" else "Audio Dub Language", color = Color.White, fontSize = 14.sp)
-                                    }
-                                    Text(currentDub, color = AccentPink, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                                }
-
-                                // 2. Subtitles
-                                val currentSub = viewModel.selectedSubtitle?.language ?: "Off"
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clickable { activeSheet = "subtitle" }
-                                        .padding(vertical = 12.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Icon(Icons.Filled.ClosedCaption, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
-                                        Spacer(modifier = Modifier.width(16.dp))
-                                        Text("Subtitles", color = Color.White, fontSize = 14.sp)
-                                    }
-                                    Text(currentSub, color = AccentPink, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                                }
-
-                                // 3. Playback Speed
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clickable { activeSheet = "speed" }
-                                        .padding(vertical = 12.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Icon(Icons.Filled.Speed, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
-                                        Spacer(modifier = Modifier.width(16.dp))
-                                        Text("Playback Speed", color = Color.White, fontSize = 14.sp)
-                                    }
-                                    Text("${selectedSpeed}x", color = AccentPink, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                                }
-
-                                // 4. Quality Resolution
-                                val currentQuality = viewModel.selectedStream?.quality ?: "Auto"
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clickable { activeSheet = "quality" }
-                                        .padding(vertical = 12.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Icon(Icons.Filled.Settings, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
-                                        Spacer(modifier = Modifier.width(16.dp))
-                                        Text("Video Quality", color = Color.White, fontSize = 14.sp)
-                                    }
-                                    Text(currentQuality, color = AccentPink, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                                }
-
-                                // 5. Episodes List (if TV Show)
-                                if (subject.isTvShow) {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clickable { activeSheet = "episodes" }
-                                            .padding(vertical = 12.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.SpaceBetween
-                                    ) {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Icon(Icons.Filled.MenuBook, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
-                                            Spacer(modifier = Modifier.width(16.dp))
-                                            Text("Episodes List", color = Color.White, fontSize = 14.sp)
-                                        }
-                                        Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = Color.Gray, modifier = Modifier.size(20.dp))
-                                    }
-                                }
-                            }
-                        } else {
-                            // Scrollable Option Grid list (2-column or 4-column depending on sheet type)
-                            val itemsList = when (activeSheet) {
-                                        "language" -> effectiveDetectors.ifEmpty { subject.resourceDetectors }
-                                        "season" -> viewModel.seasonsList
-                                        "subtitle" -> listOf("None") + playInfo.subTitleList.map { it.language }
-                                        "quality" -> playInfo.streamList
-                                        "speed" -> listOf("0.5x", "0.75x", "1.0x (Normal)", "1.25x", "1.5x", "2.0x")
-                                        "episodes" -> viewModel.episodesList
-                                        else -> emptyList()
-                                    }
-                            
-                            val cols = if (activeSheet == "episodes") 4 else 2
-                        LazyColumn(
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
-                            modifier = Modifier.fillMaxWidth().weight(1f, fill = false)
-                        ) {
-                            val chunked = itemsList.chunked(cols)
-                            items(chunked.size) { index ->
-                                val rowItems = chunked[index]
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                                ) {
-                                    rowItems.forEach { item ->
-                                        val isSelected = when (activeSheet) {
-                                            "language" -> viewModel.selectedResource == item
-                                            "season" -> viewModel.selectedSeason == item
-                                            "subtitle" -> if (item == "None") viewModel.selectedSubtitle == null else viewModel.selectedSubtitle?.language == item
-                                            "quality" -> viewModel.selectedStream?.quality == (item as com.example.data.model.StreamItem).quality
-                                            "speed" -> {
-                                                val currentSpeed = exoPlayer.playbackParameters.speed
-                                                val itemSpeed = when (item as String) {
-                                                    "0.5x" -> 0.5f
-                                                    "0.75x" -> 0.75f
-                                                    "1.0x (Normal)" -> 1.0f
-                                                    "1.25x" -> 1.25f
-                                                    "1.5x" -> 1.5f
-                                                    "2.0x" -> 2.0f
-                                                    else -> 1.0f
-                                                }
-                                                Math.abs(currentSpeed - itemSpeed) < 0.05f
-                                            }
-                                            "episodes" -> viewModel.currentEpisode?.episodeId == (item as com.example.data.model.Episode).episodeId
-                                            else -> false
-                                        }
-                                        
-                                        Button(
-                                            onClick = {
-                                                when (activeSheet) {
-                                                    "language" -> viewModel.selectLanguageResource(item as com.example.data.model.ResourceDetector)
-                                                    "season" -> viewModel.loadEpisodesForSeason(item as Int)
-                                                    "subtitle" -> {
-                                                        if (item == "None") {
-                                                            viewModel.selectedSubtitle = null
-                                                        } else {
-                                                            val found = playInfo.subTitleList.find { it.language == item }
-                                                            if (found != null) viewModel.selectedSubtitle = found
-                                                        }
-                                                    }
-                                                    "quality" -> {
-                                                        val prevPos = exoPlayer.currentPosition
-                                                        if (prevPos > 0) {
-                                                            viewModel.playbackProgressMs = prevPos
-                                                        }
-                                                        val streamItem = item as com.example.data.model.StreamItem
-                                                        viewModel.selectedStream = streamItem
-                                                        viewModel.setDefaultStreamQualityPref(streamItem.quality)
-                                                        android.widget.Toast.makeText(context, "Quality: ${streamItem.quality}", android.widget.Toast.LENGTH_SHORT).show()
-                                                    }
-                                                    "speed" -> {
-                                                        val speedVal = when (item as String) {
-                                                            "0.5x" -> 0.5f
-                                                            "0.75x" -> 0.75f
-                                                            "1.0x (Normal)" -> 1.0f
-                                                            "1.25x" -> 1.25f
-                                                            "1.5x" -> 1.5f
-                                                            "2.0x" -> 2.0f
-                                                            else -> 1.0f
-                                                        }
-                                                        selectedSpeed = speedVal
-                                                    }
-                                                    "episodes" -> {
-                                                        viewModel.selectEpisode(item as com.example.data.model.Episode)
-                                                    }
-                                                }
-                                                activeSheet = null
-                                            },
-                                            colors = ButtonDefaults.buttonColors(
-                                                containerColor = if (isSelected) Color(0xFF115E59) else Color(0xFF2D2D30)
-                                            ),
-                                            shape = RoundedCornerShape(8.dp),
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .height(48.dp)
-                                        ) {
-                                            Text(
-                                                text = when (activeSheet) {
-                                                    "language" -> (item as com.example.data.model.ResourceDetector).name
-                                                    "season" -> "Season ${(item as Int).toString().padStart(2, '0')}"
-                                                    "subtitle" -> item as String
-                                                    "quality" -> (item as com.example.data.model.StreamItem).quality
-                                                    "speed" -> item as String
-                                                    "episodes" -> (item as com.example.data.model.Episode).episodeNumber.toString().padStart(2, '0')
-                                                    else -> ""
-                                                },
-                                                color = if (isSelected) Color(0xFF2DD4BF) else Color.White,
-                                                fontSize = 13.sp,
-                                                fontWeight = FontWeight.Medium
-                                            )
-                                        }
-                                    }
-                                    // Handle odd elements padding
-                                    if (rowItems.size < cols) {
-                                        Spacer(modifier = Modifier.weight((cols - rowItems.size).toFloat()))
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-                }
-            }
-        }
-    }
+PlayerFullscreenSheets()
 }
     if (showPlayerDownloadQualitySheet) {
         val playerDownloadQualities = remember(playInfo.streamList) {
