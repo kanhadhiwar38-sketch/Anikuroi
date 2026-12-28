@@ -123,7 +123,7 @@ fun DetailScreen(viewModel: MovieViewModel) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(300.dp)
+                        .height(390.dp)
                 ) {
                     val optimalBackdropUrl = androidx.compose.runtime.remember(subject.backdrop, subject.poster) {
                         val sourceUrl = subject.backdrop?.ifBlank { null } ?: subject.poster
@@ -158,7 +158,9 @@ fun DetailScreen(viewModel: MovieViewModel) {
                             .background(
                                 Brush.verticalGradient(
                                     colors = listOf(
-                                        Color.Black.copy(alpha = 0.5f),
+                                        Color.Black.copy(alpha = 0.10f),
+                                        Color.Black.copy(alpha = 0.22f),
+                                        ObsidianDark.copy(alpha = 0.72f),
                                         ObsidianDark
                                     )
                                 )
@@ -172,7 +174,11 @@ fun DetailScreen(viewModel: MovieViewModel) {
                             .statusBarsPadding()
                             .padding(top = 16.dp, start = 16.dp)
                             .align(Alignment.TopStart)
-                            .background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(20.dp))
+                            .background(
+                                Brush.linearGradient(listOf(Color.White.copy(alpha = 0.20f), Color.Black.copy(alpha = 0.38f))),
+                                CircleShape
+                            )
+                            .border(1.dp, Color.White.copy(alpha = 0.22f), CircleShape)
                             .testTag("detail_close_button")
                     ) {
                         Icon(Icons.Filled.ArrowBack, contentDescription = "Back", tint = Color.White)
@@ -182,7 +188,7 @@ fun DetailScreen(viewModel: MovieViewModel) {
 
             // Title block
             item {
-                Column(modifier = Modifier.padding(horizontal = 20.dp)) {
+                Column(modifier = Modifier.padding(horizontal = 20.dp).offset(y = (-28).dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -190,8 +196,8 @@ fun DetailScreen(viewModel: MovieViewModel) {
                     ) {
                         Text(
                             text = subject.name,
-                            fontSize = 26.sp,
-                            fontWeight = FontWeight.Bold,
+                            fontSize = 30.sp,
+                            fontWeight = FontWeight.ExtraBold,
                             color = TextPrimary,
                             modifier = Modifier.weight(1f)
                         )
@@ -246,13 +252,13 @@ fun DetailScreen(viewModel: MovieViewModel) {
                         subject.genres.forEach { gen ->
                             Card(
                                 colors = CardDefaults.cardColors(containerColor = ObsidianCard),
-                                shape = RoundedCornerShape(4.dp)
+                                shape = RoundedCornerShape(50)
                             ) {
                                 Text(
                                     text = gen,
                                     fontSize = 11.sp,
-                                    color = TextSecondary,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                    color = TextPrimary,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                                 )
                             }
                         }
@@ -271,9 +277,11 @@ fun DetailScreen(viewModel: MovieViewModel) {
                         Icon(Icons.Filled.VolumeUp, contentDescription = "Audio Language", tint = TextSecondary, modifier = Modifier.size(14.dp))
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "Audio: $audioDisplay",
+                            text = audioDisplay.split(",", "/", "|").map { it.trim() }.filter { it.isNotBlank() && !it.equals("not available", true) }.distinct().joinToString("  •  ").ifBlank { "Audio information unavailable" },
                             fontSize = 12.sp,
-                            color = TextSecondary
+                            color = TextSecondary,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
 
@@ -292,8 +300,8 @@ fun DetailScreen(viewModel: MovieViewModel) {
                         Spacer(modifier = Modifier.height(16.dp))
                         Text(
                             text = if (viewModel.isAniFam) "Characters" else "Cast",
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Bold,
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.ExtraBold,
                             color = TextPrimary,
                             modifier = Modifier.padding(bottom = 8.dp)
                         )
@@ -510,8 +518,9 @@ fun DetailScreen(viewModel: MovieViewModel) {
                                 .clickable {
                                     viewModel.selectEpisode(ep)
                                 }
-                                .background(ObsidianCard, RoundedCornerShape(8.dp))
-                                .padding(10.dp),
+                                .background(ObsidianCard, RoundedCornerShape(18.dp))
+                                .border(1.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(18.dp))
+                                .padding(12.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             AsyncImage(
@@ -519,14 +528,14 @@ fun DetailScreen(viewModel: MovieViewModel) {
                                 contentDescription = ep.title,
                                 contentScale = ContentScale.Crop, placeholder = androidx.compose.ui.graphics.painter.ColorPainter(androidx.compose.ui.graphics.Color.DarkGray), error = androidx.compose.ui.graphics.painter.ColorPainter(androidx.compose.ui.graphics.Color.DarkGray),
                                 modifier = Modifier
-                                    .size(width = 80.dp, height = 50.dp)
-                                    .clip(RoundedCornerShape(4.dp))
+                                    .size(width = 112.dp, height = 70.dp)
+                                    .clip(RoundedCornerShape(12.dp))
                             )
                             Spacer(modifier = Modifier.width(16.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = "Episode ${ep.episodeNumber}",
-                                    fontSize = 12.sp,
+                                    fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = AccentAmber
                                 )
