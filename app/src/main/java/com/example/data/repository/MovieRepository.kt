@@ -968,41 +968,45 @@ class MovieRepository(
                 PlayInfo()
             }
         } else {
-            try {
-                val rawInfo = api.playInfo(subjectId, season, episode, quality, resourceId)
-                val realMobileStreams = rawInfo.streamList.filterNot {
-                    MovieBoxWebContract.isPlaceholderUrl(it.url)
-                }
-                if (realMobileStreams.isNotEmpty()) {
+            // Mobile play-info is tried first, but a timeout/HTTP error must not prevent
+            // the independent web resolver from being attempted.
+            val rawInfo = try {
+                api.playInfo(subjectId, season, episode, quality, resourceId)
+            } catch (e: Exception) {
+                android.util.Log.w("MovieRepository", "MovieBox mobile play-info failed: ${e.message}")
+                PlayInfo()
+            }
+            val realMobileStreams = rawInfo.streamList.filter { stream ->
+                stream.url.isNotBlank() &&
+                    MovieBoxWebContract.isHttpsUrl(stream.url) &&
+                    !MovieBoxWebContract.isPlaceholderUrl(stream.url)
+            }
+            if (realMobileStreams.isNotEmpty()) {
+                rawInfo.copy(
+                    streamList = realMobileStreams,
+                    subTitleList = deduplicateSubtitles(rawInfo.subTitleList)
+                )
+            } else {
+                // The mobile endpoint can return a short anti-piracy preview instead of
+                // the actual feature stream. Resolve the same subject through the web
+                // playback contract before exposing a non-playable placeholder to ExoPlayer.
+                val cachedSubject = detailCache[subjectId]
+                    ?: detailCache[subjectId.removePrefix("moviebox_")]
+                val webInfo = MovieBoxWebPlaybackClient.resolve(
+                    subjectId = subjectId.removePrefix("moviebox_"),
+                    title = cachedSubject?.name.orEmpty(),
+                    detailUrl = cachedSubject?.deepLink,
+                    season = season,
+                    episode = episode
+                )
+                if (webInfo != null && webInfo.streamList.isNotEmpty()) {
+                    webInfo.copy(subTitleList = deduplicateSubtitles(webInfo.subTitleList))
+                } else {
                     rawInfo.copy(
-                        streamList = realMobileStreams,
+                        streamList = emptyList(),
                         subTitleList = deduplicateSubtitles(rawInfo.subTitleList)
                     )
-                } else {
-                    // The mobile endpoint can return a short anti-piracy preview instead of
-                    // the actual feature stream. Resolve the same subject through the web
-                    // playback contract before exposing a non-playable placeholder to ExoPlayer.
-                    val cachedSubject = detailCache[subjectId]
-                        ?: detailCache[subjectId.removePrefix("moviebox_")]
-                    val webInfo = MovieBoxWebPlaybackClient.resolve(
-                        subjectId = subjectId.removePrefix("moviebox_"),
-                        title = cachedSubject?.name.orEmpty(),
-                        detailUrl = cachedSubject?.deepLink,
-                        season = season,
-                        episode = episode
-                    )
-                    if (webInfo != null && webInfo.streamList.isNotEmpty()) {
-                        webInfo.copy(subTitleList = deduplicateSubtitles(webInfo.subTitleList))
-                    } else {
-                        rawInfo.copy(
-                            streamList = emptyList(),
-                            subTitleList = deduplicateSubtitles(rawInfo.subTitleList)
-                        )
-                    }
                 }
-            } catch (e: Exception) {
-                android.util.Log.w("MovieRepository", "MovieBox play-info resolution failed: ${e.message}")
-                PlayInfo(emptyList(), emptyList())
             }
         }
     }
