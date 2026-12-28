@@ -130,212 +130,283 @@ fun HomeScreen(viewModel: MovieViewModel) {
                 .fillMaxSize()
                 .background(ObsidianDark)
         ) {
-            // Hero Slider/Banner Section (Auto-cycling Carousel)
+            // Premium Home showcase: artwork, identity and editorial details occupy
+            // separate visual zones so source-art typography cannot collide with app UI.
             if (bannerMovies.isNotEmpty()) {
-                item {
-                    val pagerState = androidx.compose.foundation.pager.rememberPagerState(pageCount = { bannerMovies.size })
+                item(key = "premium-home-showcase") {
+                    val pagerState = androidx.compose.foundation.pager.rememberPagerState(
+                        pageCount = { bannerMovies.size }
+                    )
 
-                    LaunchedEffect(pagerState, bannerMovies) {
-                        while (bannerMovies.isNotEmpty()) {
-                            kotlinx.coroutines.delay(4500)
-                            val nextPage = (pagerState.currentPage + 1) % bannerMovies.size
-                            pagerState.animateScrollToPage(nextPage)
+                    LaunchedEffect(pagerState, bannerMovies.size) {
+                        if (bannerMovies.size > 1) {
+                            while (true) {
+                                kotlinx.coroutines.delay(5200)
+                                val nextPage = (pagerState.currentPage + 1) % bannerMovies.size
+                                pagerState.animateScrollToPage(
+                                    page = nextPage,
+                                    animationSpec = androidx.compose.animation.core.tween(
+                                        durationMillis = 850,
+                                        easing = androidx.compose.animation.core.FastOutSlowInEasing
+                                    )
+                                )
+                            }
                         }
                     }
 
-                    Box(
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(430.dp)
+                            .padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 4.dp)
                     ) {
-                        androidx.compose.foundation.pager.HorizontalPager(
-                            state = pagerState,
-                            modifier = Modifier.fillMaxSize()
-                        ) { page ->
-                            val heroMovie = bannerMovies[page]
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .clickable { viewModel.selectSubject(heroMovie) }
-                            ) {
-                                val optimalHeroUrl = androidx.compose.runtime.remember(heroMovie.backdrop, heroMovie.poster) {
-                                    val sourceUrl = heroMovie.backdrop?.ifBlank { null } ?: heroMovie.poster
-                                    com.example.util.ImageOptimizer.getOptimalUrl(sourceUrl, 1080)
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(500.dp)
+                                .clip(RoundedCornerShape(28.dp))
+                                .background(Color(0xFF09090B))
+                        ) {
+                            androidx.compose.foundation.pager.HorizontalPager(
+                                state = pagerState,
+                                modifier = Modifier.fillMaxSize(),
+                                pageSpacing = 0.dp,
+                                beyondViewportPageCount = 1
+                            ) { page ->
+                                val heroMovie = bannerMovies[page]
+                                val optimalHeroUrl = remember(heroMovie.backdrop, heroMovie.poster) {
+                                    val sourceUrl = heroMovie.backdrop?.takeIf { it.isNotBlank() }
+                                        ?: heroMovie.poster
+                                    com.example.util.ImageOptimizer.getOptimalUrl(sourceUrl, 1440)
                                 }
-                                val heroAmbient = androidx.compose.runtime.remember(heroMovie.averageHue) {
+                                val heroAmbient = remember(heroMovie.averageHue) {
                                     com.example.util.ImageOptimizer.parseAverageHue(heroMovie.averageHue)
                                 }
-                                val heroPlaceholder = androidx.compose.runtime.remember(heroMovie.blurHash, heroAmbient) {
+                                val heroPlaceholder = remember(heroMovie.blurHash, heroAmbient) {
                                     com.example.util.ImageOptimizer.getBlurHashPainter(heroMovie.blurHash, 30, 20)
                                         ?: androidx.compose.ui.graphics.painter.ColorPainter(heroAmbient)
                                 }
 
-                                AsyncImage(
-                                    model = coil.request.ImageRequest.Builder(LocalContext.current)
-                                        .data(optimalHeroUrl)
-                                        .precision(coil.size.Precision.EXACT)
-                                        .crossfade(true)
-                                        .build(),
-                                    contentDescription = heroMovie.name,
-                                    placeholder = heroPlaceholder,
-                                    error = heroPlaceholder,
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier.fillMaxSize()
-                                )
-
-                                // Multi-stop gradient: soft top vignette + deep bottom fade
                                 Box(
                                     modifier = Modifier
                                         .fillMaxSize()
-                                        .background(
-                                            Brush.verticalGradient(
-                                                colors = listOf(
-                                                    Color.Black.copy(alpha = 0.45f),
-                                                    Color.Transparent,
-                                                    Color.Transparent,
-                                                    ObsidianDark.copy(alpha = 0.5f),
-                                                    ObsidianDark.copy(alpha = 0.85f),
-                                                    ObsidianDark
+                                        .clickable { viewModel.selectSubject(heroMovie) }
+                                ) {
+                                    AsyncImage(
+                                        model = coil.request.ImageRequest.Builder(LocalContext.current)
+                                            .data(optimalHeroUrl)
+                                            .precision(coil.size.Precision.EXACT)
+                                            .crossfade(650)
+                                            .build(),
+                                        contentDescription = heroMovie.name,
+                                        placeholder = heroPlaceholder,
+                                        error = heroPlaceholder,
+                                        contentScale = ContentScale.Crop,
+                                        alignment = Alignment.TopCenter,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+
+                                    // Independent top fade protects the floating brand pill.
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(150.dp)
+                                            .align(Alignment.TopCenter)
+                                            .background(
+                                                Brush.verticalGradient(
+                                                    0f to Color(0xE809090B),
+                                                    0.58f to Color(0x6609090B),
+                                                    1f to Color.Transparent
                                                 )
                                             )
-                                        )
-                                )
+                                    )
 
-                                Surface(
-                                    modifier = Modifier
-                                        .align(Alignment.TopStart)
-                                        .padding(start = 18.dp, end = 18.dp, top = 42.dp),
-                                    color = Color(0x9909090B),
-                                    shape = RoundedCornerShape(18.dp),
-                                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f))
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 13.dp, vertical = 9.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(9.dp)
+                                    // Deep, long bottom scrim keeps all editorial copy legible
+                                    // regardless of text baked into the supplied artwork.
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .fillMaxHeight(0.78f)
+                                            .align(Alignment.BottomCenter)
+                                            .background(
+                                                Brush.verticalGradient(
+                                                    0f to Color.Transparent,
+                                                    0.20f to Color(0x3309090B),
+                                                    0.48f to Color(0xCC09090B),
+                                                    0.78f to Color(0xF209090B),
+                                                    1f to Color(0xFF09090B)
+                                                )
+                                            )
+                                    )
+
+                                    Surface(
+                                        modifier = Modifier
+                                            .align(Alignment.TopStart)
+                                            .padding(start = 16.dp, top = 18.dp),
+                                        color = Color(0xD909090B),
+                                        shape = RoundedCornerShape(18.dp),
+                                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f)),
+                                        shadowElevation = 10.dp
                                     ) {
-                                        Image(
-                                            painter = safePainterResource(id = com.example.R.drawable.ic_launcher),
-                                            contentDescription = null,
-                                            modifier = Modifier.size(25.dp)
-                                        )
-                                        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                                            Text("AniKuroi", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
-                                            Text("STREAM WITHOUT LIMITS", color = AccentLime, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 13.dp, vertical = 9.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(9.dp)
+                                        ) {
+                                            Image(
+                                                painter = safePainterResource(id = com.example.R.drawable.ic_launcher),
+                                                contentDescription = null,
+                                                modifier = Modifier.size(26.dp)
+                                            )
+                                            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                                Text(
+                                                    "AniKuroi",
+                                                    color = TextPrimary,
+                                                    fontSize = 14.sp,
+                                                    fontWeight = FontWeight.ExtraBold
+                                                )
+                                                Text(
+                                                    "PREMIUM STREAMING",
+                                                    color = AccentLime,
+                                                    fontSize = 8.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    letterSpacing = 1.15.sp
+                                                )
+                                            }
                                         }
                                     }
-                                }
 
-                                Column(
-                                    modifier = Modifier
-                                        .align(Alignment.BottomStart)
-                                        .padding(start = 16.dp, end = 16.dp, bottom = 18.dp)
-                                ) {
-                                    // Metadata Row (Year & Rating, without distracting red badge)
-                                    val hasMetadata = !heroMovie.year.isNullOrBlank() || !heroMovie.rating.isNullOrBlank()
-                                    if (hasMetadata) {
+                                    Column(
+                                        modifier = Modifier
+                                            .align(Alignment.BottomStart)
+                                            .fillMaxWidth()
+                                            .padding(start = 20.dp, end = 20.dp, bottom = 22.dp)
+                                    ) {
                                         Row(
                                             verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                                         ) {
                                             if (!heroMovie.year.isNullOrBlank()) {
                                                 Text(
-                                                    text = heroMovie.year,
+                                                    heroMovie.year,
+                                                    color = Color.White.copy(alpha = 0.82f),
                                                     fontSize = 12.sp,
-                                                    fontWeight = FontWeight.Medium,
-                                                    color = TextSecondary
+                                                    fontWeight = FontWeight.SemiBold
                                                 )
                                             }
-
-                                            if (!heroMovie.year.isNullOrBlank() && !heroMovie.rating.isNullOrBlank()) {
-                                                Text(text = "•", fontSize = 12.sp, color = TextSecondary)
-                                            }
-
                                             if (!heroMovie.rating.isNullOrBlank()) {
-                                                Text(
-                                                    text = "★ ${heroMovie.rating}",
-                                                    fontSize = 12.sp,
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = Color(0xFFFFC107)
-                                                )
+                                                Surface(
+                                                    color = Color(0x33202020),
+                                                    shape = RoundedCornerShape(7.dp),
+                                                    border = BorderStroke(1.dp, Color(0x66FFC107))
+                                                ) {
+                                                    Text(
+                                                        "★ ${heroMovie.rating}",
+                                                        color = Color(0xFFFFD166),
+                                                        fontSize = 11.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)
+                                                    )
+                                                }
                                             }
                                         }
-                                        Spacer(modifier = Modifier.height(6.dp))
-                                    }
 
-                                    // Hero Title
-                                    Text(
-                                        text = heroMovie.name,
-                                        fontSize = 26.sp,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        color = TextPrimary,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-
-                                    // Genre Row
-                                    if (heroMovie.genres.isNotEmpty()) {
-                                        Spacer(modifier = Modifier.height(4.dp))
+                                        Spacer(modifier = Modifier.height(9.dp))
                                         Text(
-                                            text = heroMovie.genres.joinToString(" • "),
-                                            fontSize = 13.sp,
-                                            color = TextSecondary,
-                                            maxLines = 1,
+                                            text = heroMovie.name,
+                                            color = Color.White,
+                                            fontSize = 28.sp,
+                                            lineHeight = 32.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            maxLines = 2,
                                             overflow = TextOverflow.Ellipsis
                                         )
-                                    }
 
-                                    Spacer(modifier = Modifier.height(14.dp))
-
-                                    // Dual Action Buttons (Play + Watchlist)
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                    ) {
-                                        // Primary Play Button
-                                        Button(
-                                            onClick = { viewModel.selectSubject(heroMovie) },
-                                            colors = ButtonDefaults.buttonColors(containerColor = AccentPink),
-                                            shape = RoundedCornerShape(24.dp),
-                                            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp)
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Filled.PlayArrow,
-                                                contentDescription = "Play",
-                                                modifier = Modifier.size(20.dp)
-                                            )
-                                            Spacer(modifier = Modifier.width(6.dp))
-                                            Text("Play", fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                                        }
-
-                                        // Secondary Watchlist Button
-                                        val isFav = favorites.any {
-                                            it.id == heroMovie.id || it.id == "moviebox_${heroMovie.id}" ||
-                                            it.id.removePrefix("moviebox_") == heroMovie.id.removePrefix("moviebox_")
-                                        }
-                                        OutlinedButton(
-                                            onClick = { viewModel.toggleFavorite(heroMovie) },
-                                            shape = RoundedCornerShape(24.dp),
-                                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.35f)),
-                                            colors = ButtonDefaults.outlinedButtonColors(
-                                                containerColor = Color.White.copy(alpha = 0.12f),
-                                                contentColor = Color.White
-                                            ),
-                                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)
-                                        ) {
-                                            Icon(
-                                                imageVector = if (isFav) Icons.Filled.Check else Icons.Filled.Add,
-                                                contentDescription = if (isFav) "In Watchlist" else "Add to Watchlist",
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                            Spacer(modifier = Modifier.width(6.dp))
+                                        if (heroMovie.genres.isNotEmpty()) {
+                                            Spacer(modifier = Modifier.height(7.dp))
                                             Text(
-                                                text = if (isFav) "In Watchlist" else "Watchlist",
-                                                fontWeight = FontWeight.SemiBold,
-                                                fontSize = 14.sp
+                                                text = heroMovie.genres.take(3).joinToString("  •  "),
+                                                color = Color.White.copy(alpha = 0.76f),
+                                                fontSize = 12.sp,
+                                                fontWeight = FontWeight.Medium,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
                                             )
                                         }
+
+                                        Spacer(modifier = Modifier.height(17.dp))
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                        ) {
+                                            Button(
+                                                onClick = { viewModel.selectSubject(heroMovie) },
+                                                colors = ButtonDefaults.buttonColors(containerColor = AccentPink),
+                                                shape = RoundedCornerShape(14.dp),
+                                                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 11.dp)
+                                            ) {
+                                                Icon(
+                                                    Icons.Filled.PlayArrow,
+                                                    contentDescription = "Play",
+                                                    modifier = Modifier.size(20.dp)
+                                                )
+                                                Spacer(modifier = Modifier.width(6.dp))
+                                                Text("Play Now", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                            }
+
+                                            val isFav = favorites.any {
+                                                it.id == heroMovie.id ||
+                                                    it.id == "moviebox_${heroMovie.id}" ||
+                                                    it.id.removePrefix("moviebox_") == heroMovie.id.removePrefix("moviebox_")
+                                            }
+                                            OutlinedButton(
+                                                onClick = { viewModel.toggleFavorite(heroMovie) },
+                                                shape = RoundedCornerShape(14.dp),
+                                                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.38f)),
+                                                colors = ButtonDefaults.outlinedButtonColors(
+                                                    containerColor = Color(0x5509090B),
+                                                    contentColor = Color.White
+                                                ),
+                                                contentPadding = PaddingValues(horizontal = 15.dp, vertical = 11.dp)
+                                            ) {
+                                                Icon(
+                                                    if (isFav) Icons.Filled.Check else Icons.Filled.Add,
+                                                    contentDescription = if (isFav) "In Watchlist" else "Add to Watchlist",
+                                                    modifier = Modifier.size(17.dp)
+                                                )
+                                                Spacer(modifier = Modifier.width(5.dp))
+                                                Text(
+                                                    if (isFav) "Saved" else "Watchlist",
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    fontSize = 13.sp
+                                                )
+                                            }
+                                        }
                                     }
+                                }
+                            }
+                        }
+
+                        if (bannerMovies.size > 1) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 12.dp, bottom = 3.dp),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                repeat(bannerMovies.size) { index ->
+                                    val selected = pagerState.currentPage == index
+                                    Box(
+                                        modifier = Modifier
+                                            .padding(horizontal = 3.dp)
+                                            .width(if (selected) 19.dp else 6.dp)
+                                            .height(6.dp)
+                                            .clip(RoundedCornerShape(50))
+                                            .background(
+                                                if (selected) AccentPink
+                                                else Color.White.copy(alpha = 0.28f)
+                                            )
+                                    )
                                 }
                             }
                         }
