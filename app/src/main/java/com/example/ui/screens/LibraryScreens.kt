@@ -238,67 +238,76 @@ fun HistoryScreen(viewModel: MovieViewModel, onBack: () -> Unit = {}) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(ObsidianCard, RoundedCornerShape(8.dp))
+                            .background(ObsidianCard, RoundedCornerShape(16.dp))
+                            .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(16.dp))
                             .padding(8.dp)
                     ) {
                         Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    if (item.isTvShow) {
-                                        expandedSubjectId = if (isExpanded) null else groupKey
-                                    } else {
-                                        // Movie: play directly
-                                        val subject = MovieSubject(
-                                            id = item.subjectId,
-                                            name = item.name,
-                                            poster = item.poster,
-                                            isTvShow = item.isTvShow
-                                        )
-                                        viewModel.selectSubject(subject)
-                                        viewModel.selectMovieDirect()
-                                    }
-                                },
+                            modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            AsyncImage(
-                                model = item.poster,
-                                contentDescription = item.name,
-                                contentScale = ContentScale.Crop, placeholder = androidx.compose.ui.graphics.painter.ColorPainter(androidx.compose.ui.graphics.Color.DarkGray), error = androidx.compose.ui.graphics.painter.ColorPainter(androidx.compose.ui.graphics.Color.DarkGray),
-                                modifier = Modifier
-                                    .size(width = 60.dp, height = 90.dp)
-                                    .clip(RoundedCornerShape(6.dp))
+                            val historySubject = MovieSubject(
+                                id = item.subjectId,
+                                name = item.name,
+                                poster = item.poster,
+                                isTvShow = item.isTvShow
                             )
-                            Spacer(modifier = Modifier.width(16.dp))
+                            MovieGridItem(
+                                movie = historySubject,
+                                modifier = Modifier.width(116.dp),
+                                titleMaxLines = 2
+                            ) {
+                                if (item.isTvShow) {
+                                    expandedSubjectId = if (isExpanded) null else groupKey
+                                } else {
+                                    viewModel.selectSubject(historySubject)
+                                    viewModel.selectMovieDirect()
+                                }
+                            }
+                            Spacer(modifier = Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(item.name, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Spacer(modifier = Modifier.height(4.dp))
                                 if (item.isTvShow) {
                                     Text(
-                                        text = "${episodesList.size} episodes watched • Tap to view",
-                                        fontSize = 13.sp,
+                                        text = "TV SHOW",
+                                        fontSize = 10.sp,
                                         color = AccentAmber,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Text(
+                                        text = "${episodesList.size} episodes watched",
+                                        fontSize = 13.sp,
+                                        color = TextSecondary,
                                         fontWeight = FontWeight.Medium
+                                    )
+                                    Text(
+                                        text = if (isExpanded) "Tap poster to collapse" else "Tap poster to view",
+                                        fontSize = 11.sp,
+                                        color = TextSecondary
                                     )
                                 } else {
                                     val percentage = if (item.totalTime > 0) (item.seeTime.toFloat() / item.totalTime.toFloat()) else 0f
                                     val formattedProgress = formatTime(item.seeTime) + " / " + formatTime(item.totalTime)
+                                    Text(
+                                        text = "CONTINUE WATCHING",
+                                        fontSize = 10.sp,
+                                        color = AccentAmber,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Spacer(modifier = Modifier.height(6.dp))
                                     Text(formattedProgress, fontSize = 12.sp, color = TextSecondary)
                                     Spacer(modifier = Modifier.height(8.dp))
                                     LinearProgressIndicator(
                                         progress = percentage.coerceIn(0f, 1f),
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(4.dp)
-                                            .clip(RoundedCornerShape(2.dp)),
+                                        modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)),
                                         color = CinematicRed,
                                         trackColor = Color.Gray.copy(alpha = 0.3f)
                                     )
                                 }
                             }
-                            IconButton(onClick = {
-                                viewModel.deleteHistoryForSubject(item.subjectId, episodesList)
-                            }) {
+                            IconButton(
+                                onClick = { viewModel.deleteHistoryForSubject(item.subjectId, episodesList) }
+                            ) {
                                 Icon(Icons.Filled.DeleteOutline, contentDescription = "Delete All", tint = TextSecondary)
                             }
                         }
