@@ -5,6 +5,8 @@ import org.json.JSONObject
 import java.net.URI
 import java.net.URLEncoder
 import java.security.MessageDigest
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.toRequestBody
 
 /**
  * MovieBox public web playback contract, ported from the working AnyFilm_Fix implementation
@@ -300,3 +302,95 @@ data class MovieBoxWebPlay(
     val captions: List<MovieBoxWebCaption>,
     val restricted: Boolean = false,
 )
+
+
+// Network adapter for the public web playback contract. The parser above remains pure/testable;
+// this adapter resolves a detail path, requests the selected episode, and returns only real URLs.
+object MovieBoxWebPlaybackClient {
+    private val client: okhttp3.OkHttpClient by lazy {
+        okhttp3.OkHttpClient.Builder()
+            .connectTimeout(8, java.util.concurrent.TimeUnit.SECONDS)
+            .readTimeout(12, java.util.concurrent.TimeUnit.SECONDS)
+            .writeTimeout(8, java.util.concurrent.TimeUnit.SECONDS)
+            .followRedirects(true)
+            .followSslRedirects(true)
+            .retryOnConnectionFailure(true)
+            .build()
+    }
+
+    fun resolve(
+        subjectId: String,
+        title: String,
+        detailUrl: String?,
+        season: Int,
+        episode: Int
+    ): com.example.data.model.PlayInfo? {
+        val safeId = subjectId.trim()
+        if (safeId.isEmpty()) return null
+
+        fun request(path: String, method: String = "GET", body: String? = null): JSONObject? {
+            return try {
+                val builder = okhttp3.Request.Builder()
+                    .url(MovieBoxWebContract.WEB_API + path)
+                    .header("User-Agent", MovieBoxWebContract.USER_AGENT)
+                    .header("Referer", "${MovieBoxWebContract.ORIGIN}/")
+                    .header("Origin", MovieBoxWebContract.ORIGIN)
+                    .header("X-Client-Token", MovieBoxWebContract.webClientToken())
+                    .header("Accept", "application/json, text/plain, */*")
+                if (method == "POST") {
+                    val requestBody = (body ?: "{}").toRequestBody(
+                        "application/json; charset=utf-8".toMediaType()
+                    )
+                    builder.post(requestBody)
+                    builder.header("Content-Type", "application/json")
+                }
+                client.newCall(builder.build()).execute().use { response ->
+                    if (!response.isSuccessful) return null
+                    val text = response.body?.string().orEmpty()
+                    if (text.isBlank() || text.length > 4 * 1024 * 1024) return null
+                    JSONObject(text)
+                }
+            } catch (_: Exception) {
+                null
+            }
+        }
+
+        var detailPath = MovieBoxWebContract.detailPathFromDetailUrl(detailUrl)
+        if (detailPath == null) {
+            for (keyword in MovieBoxWebContract.searchKeywords(title)) {
+                val search = request(
+                    MovieBoxWebContract.buildSearchPath(),
+                    method = "POST",
+                    body = MovieBoxWebContract.buildSearchBody(keyword)
+                ) ?: continue
+                detailPath = MovieBoxWebContract.detailPathForSubject(search, safeId)
+                if (detailPath != null) break
+            }
+        }
+        val resolvedPath = detailPath ?: return null
+        val playJson = request(
+            MovieBoxWebContract.buildPlayPath(safeId, season, episode, resolvedPath)
+        ) ?: return null
+        val parsed = MovieBoxWebContract.parsePlay(playJson, season, episode)
+        if (parsed.streams.isEmpty()) return null
+
+        val streams = parsed.streams.map { stream ->
+            com.example.data.model.StreamItem(
+                quality = stream.quality,
+                url = stream.url,
+                size = stream.size,
+                cookie = MovieBoxWebContract.MEDIA_COOKIE
+            )
+        }
+        val captions = MovieBoxWebContract.parseCaptions(playJson).map { caption ->
+            com.example.data.model.SubtitleItem(
+                language = caption.lanName,
+                url = caption.url
+            )
+        }
+        return com.example.data.model.PlayInfo(
+            streamList = streams,
+            subTitleList = captions
+        )
+    }
+}
