@@ -78,7 +78,7 @@ object MovieBoxWebContract {
         val allowed = path.all { ch ->
             ch in 'a'..'z' || ch in 'A'..'Z' || ch in '0'..'9' || ch == '-' || ch == '_'
         }
-        return path.takeIf { allowed }
+        return path.takeIf { allowed && it.any { ch -> ch.isLetter() } }
     }
 
     fun buildPlayPath(subjectId: String, season: Int, episode: Int, detailPath: String): String {
