@@ -278,68 +278,75 @@ fun DetailScreen(viewModel: MovieViewModel) {
                         lineHeight = 20.sp
                     )
 
-                    // Live Cast / Characters Section
+                    // Premium Cast / Characters rail
                     if (subject.cast.isNotEmpty()) {
-                        Spacer(modifier = Modifier.height(16.dp))
+                        Spacer(modifier = Modifier.height(24.dp))
                         Text(
-                            text = if (viewModel.isAniFam) "Characters" else "Cast",
+                            text = if (viewModel.isAniFam) "Characters" else "The Cast",
                             fontSize = 20.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = TextPrimary,
-                            modifier = Modifier.padding(bottom = 8.dp)
+                            modifier = Modifier.padding(bottom = 14.dp)
                         )
                         LazyRow(
-                            horizontalArrangement = Arrangement.spacedBy(16.dp),
-                            modifier = Modifier.padding(bottom = 16.dp)
+                            contentPadding = PaddingValues(end = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier.fillMaxWidth().padding(bottom = 18.dp)
                         ) {
                             items(subject.cast) { actor ->
                                 Column(
                                     horizontalAlignment = Alignment.CenterHorizontally,
-                                    modifier = Modifier.width(80.dp)
+                                    modifier = Modifier
+                                        .width(104.dp)
+                                        .clip(RoundedCornerShape(18.dp))
+                                        .background(ObsidianCard)
+                                        .border(1.dp, Color.White.copy(alpha = 0.075f), RoundedCornerShape(18.dp))
+                                        .padding(horizontal = 9.dp, vertical = 12.dp)
                                 ) {
                                     Box(
                                         modifier = Modifier
-                                            .size(60.dp)
-                                            .clip(androidx.compose.foundation.shape.CircleShape)
-                                            .background(ObsidianCard)
+                                            .size(70.dp)
+                                            .clip(CircleShape)
+                                            .background(SurfaceRaised)
+                                            .border(1.5.dp, AccentPink.copy(alpha = 0.38f), CircleShape)
+                                            .padding(3.dp)
+                                            .clip(CircleShape)
                                     ) {
-                                        if (actor.avatar.isNotEmpty()) {
-                                            coil.compose.AsyncImage(
+                                        if (actor.avatar.isNotBlank()) {
+                                            AsyncImage(
                                                 model = actor.avatar,
                                                 contentDescription = actor.name,
-                                                contentScale = ContentScale.Crop, placeholder = androidx.compose.ui.graphics.painter.ColorPainter(androidx.compose.ui.graphics.Color.DarkGray), error = androidx.compose.ui.graphics.painter.ColorPainter(androidx.compose.ui.graphics.Color.DarkGray),
-                                                modifier = Modifier.fillMaxSize()
+                                                contentScale = ContentScale.Crop,
+                                                placeholder = androidx.compose.ui.graphics.painter.ColorPainter(SurfaceRaised),
+                                                error = androidx.compose.ui.graphics.painter.ColorPainter(SurfaceRaised),
+                                                modifier = Modifier.fillMaxSize().clip(CircleShape)
                                             )
                                         } else {
-                                            Box(
-                                                modifier = Modifier.fillMaxSize(),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Filled.Person,
-                                                    contentDescription = "Avatar placeholder",
-                                                    tint = TextSecondary,
-                                                    modifier = Modifier.size(28.dp)
-                                                )
+                                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                                Icon(Icons.Filled.Person, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(30.dp))
                                             }
                                         }
                                     }
-                                    Spacer(modifier = Modifier.height(6.dp))
+                                    Spacer(Modifier.height(10.dp))
                                     Text(
-                                        text = actor.name,
-                                        fontSize = 11.sp,
+                                        text = actor.name.trim().ifBlank { "Unknown" },
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
                                         color = TextPrimary,
-                                        maxLines = 1,
-                                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                        maxLines = 2,
+                                        minLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
                                         textAlign = TextAlign.Center,
                                         modifier = Modifier.fillMaxWidth()
                                     )
+                                    Spacer(Modifier.height(3.dp))
                                     Text(
-                                        text = actor.role.ifEmpty { if (viewModel.isAniFam) "Character" else "Cast" },
-                                        fontSize = 9.sp,
-                                        color = TextSecondary,
+                                        text = actor.role.trim().ifBlank { if (viewModel.isAniFam) "Character" else "Cast" },
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = AccentLime.copy(alpha = 0.88f),
                                         maxLines = 1,
-                                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                        overflow = TextOverflow.Ellipsis,
                                         textAlign = TextAlign.Center,
                                         modifier = Modifier.fillMaxWidth()
                                     )
@@ -348,23 +355,54 @@ fun DetailScreen(viewModel: MovieViewModel) {
                         }
                     }
 
-                    // More Like This Section
+                    // Custom cohesive recommendation poster rail (no shared grid-card reuse)
                     if (viewModel.detailRecommendations.isNotEmpty()) {
-                        Spacer(modifier = Modifier.height(16.dp))
+                        Spacer(modifier = Modifier.height(10.dp))
                         Text(
                             text = "More Like This",
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Bold,
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.ExtraBold,
                             color = TextPrimary,
-                            modifier = Modifier.padding(bottom = 8.dp)
+                            modifier = Modifier.padding(bottom = 14.dp)
                         )
                         LazyRow(
+                            contentPadding = PaddingValues(end = 4.dp),
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            modifier = Modifier.padding(bottom = 16.dp)
+                            modifier = Modifier.fillMaxWidth().padding(bottom = 18.dp)
                         ) {
                             items(viewModel.detailRecommendations) { movie ->
-                                MovieGridItem(movie) {
-                                    viewModel.selectSubject(movie)
+                                Column(
+                                    modifier = Modifier
+                                        .width(136.dp)
+                                        .clip(RoundedCornerShape(16.dp))
+                                        .background(ObsidianCard)
+                                        .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(16.dp))
+                                        .clickable { viewModel.selectSubject(movie) }
+                                        .padding(7.dp)
+                                ) {
+                                    AsyncImage(
+                                        model = movie.poster,
+                                        contentDescription = movie.name,
+                                        contentScale = ContentScale.Crop,
+                                        placeholder = androidx.compose.ui.graphics.painter.ColorPainter(SurfaceRaised),
+                                        error = androidx.compose.ui.graphics.painter.ColorPainter(SurfaceRaised),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .aspectRatio(2f / 3f)
+                                            .clip(RoundedCornerShape(11.dp))
+                                    )
+                                    Spacer(Modifier.height(9.dp))
+                                    Text(
+                                        text = movie.name.trim().ifBlank { "Untitled" },
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = TextPrimary,
+                                        maxLines = 2,
+                                        minLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                        lineHeight = 15.sp,
+                                        modifier = Modifier.fillMaxWidth().heightIn(min = 30.dp)
+                                    )
                                 }
                             }
                         }
