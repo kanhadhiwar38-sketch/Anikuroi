@@ -57,6 +57,7 @@ import com.example.data.model.StreamItem
 import com.example.data.model.SubtitleItem
 import com.example.ui.theme.*
 import com.example.ui.components.UniversalDownloadSheet
+import com.example.ui.components.MovieGridItem
 import com.example.ui.viewmodel.MovieViewModel
 import com.example.ui.viewmodel.ActiveDownload
 import kotlinx.coroutines.isActive
@@ -270,6 +271,83 @@ fun DetailScreen(viewModel: MovieViewModel) {
 
                     Spacer(modifier = Modifier.height(16.dp))
 
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    // Action buttons
+                    if (!subject.isTvShow && !viewModel.isLoadingEpisodes) {
+                        Button(
+                            onClick = { viewModel.selectMovieDirect() },
+                            colors = ButtonDefaults.buttonColors(containerColor = AccentPink),
+                            modifier = Modifier.fillMaxWidth().height(56.dp).testTag("play_movie_button"),
+                            shape = RoundedCornerShape(50)
+                        ) {
+                            Icon(Icons.Filled.PlayArrow, contentDescription = "Play", modifier = Modifier.size(23.dp))
+                            Spacer(modifier = Modifier.width(9.dp))
+                            Text("Stream in HD", fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+                        }
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            OutlinedButton(
+                                onClick = { viewModel.toggleFavorite(subject) },
+                                modifier = Modifier.weight(1f).height(48.dp),
+                                shape = RoundedCornerShape(50),
+                                colors = ButtonDefaults.outlinedButtonColors(containerColor = ObsidianCard, contentColor = TextPrimary),
+                                border = BorderStroke(1.dp, if (isFav) AccentPink.copy(alpha = 0.65f) else Color.White.copy(alpha = 0.14f))
+                            ) {
+                                Icon(if (isFav) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder, contentDescription = "Watchlist", tint = if (isFav) AccentPink else TextPrimary)
+                                Spacer(Modifier.width(7.dp))
+                                Text(if (isFav) "In Watchlist" else "Watchlist", maxLines = 1, fontWeight = FontWeight.SemiBold)
+                            }
+                            OutlinedButton(
+                                onClick = { openDownloadSheet(null) },
+                                modifier = Modifier.weight(1f).height(48.dp).testTag("download_movie_button"),
+                                shape = RoundedCornerShape(50),
+                                colors = ButtonDefaults.outlinedButtonColors(containerColor = ObsidianCard, contentColor = TextPrimary),
+                                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f))
+                            ) {
+                                if (isPreparingDownload) {
+                                    CircularProgressIndicator(color = AccentLime, modifier = Modifier.size(17.dp), strokeWidth = 2.dp)
+                                } else {
+                                    Icon(Icons.Filled.Download, contentDescription = "Download", tint = AccentLime)
+                                }
+                                Spacer(Modifier.width(7.dp))
+                                Text(if (isPreparingDownload) "Preparing" else "Download", maxLines = 1, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                    } else if (!viewModel.isAniFam) {
+                        Text(
+                            text = "Seasons",
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = TextPrimary,
+                            modifier = Modifier.padding(bottom = 12.dp)
+                        )
+
+                        // Season Selector Horizontal chips
+                        LazyRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.padding(bottom = 20.dp)
+                        ) {
+                            items(viewModel.seasonsList) { s ->
+                                FilterChip(
+                                    selected = viewModel.selectedSeason == s,
+                                    onClick = { viewModel.loadEpisodesForSeason(s) },
+                                    label = { Text("Season $s") },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = AccentPink,
+                                        selectedLabelColor = Color.White,
+                                        containerColor = ObsidianCard,
+                                        labelColor = TextSecondary
+                                    ),
+                                    border = null
+                                )
+                            }
+                        }
+                    }
                     // Description text
                     Text(
                         text = subject.description.ifEmpty { "No description available for this item." },
@@ -355,7 +433,7 @@ fun DetailScreen(viewModel: MovieViewModel) {
                         }
                     }
 
-                    // Custom cohesive recommendation poster rail (no shared grid-card reuse)
+                    // Shared premium poster-card style used throughout the app
                     if (viewModel.detailRecommendations.isNotEmpty()) {
                         Spacer(modifier = Modifier.height(10.dp))
                         Text(
@@ -371,120 +449,18 @@ fun DetailScreen(viewModel: MovieViewModel) {
                             modifier = Modifier.fillMaxWidth().padding(bottom = 18.dp)
                         ) {
                             items(viewModel.detailRecommendations) { movie ->
-                                Column(
-                                    modifier = Modifier
-                                        .width(136.dp)
-                                        .clip(RoundedCornerShape(16.dp))
-                                        .background(ObsidianCard)
-                                        .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(16.dp))
-                                        .clickable { viewModel.selectSubject(movie) }
-                                        .padding(7.dp)
+                                MovieGridItem(
+                                    movie = movie,
+                                    modifier = Modifier.width(136.dp),
+                                    titleMaxLines = 2
                                 ) {
-                                    AsyncImage(
-                                        model = movie.poster,
-                                        contentDescription = movie.name,
-                                        contentScale = ContentScale.Crop,
-                                        placeholder = androidx.compose.ui.graphics.painter.ColorPainter(SurfaceRaised),
-                                        error = androidx.compose.ui.graphics.painter.ColorPainter(SurfaceRaised),
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .aspectRatio(2f / 3f)
-                                            .clip(RoundedCornerShape(11.dp))
-                                    )
-                                    Spacer(Modifier.height(9.dp))
-                                    Text(
-                                        text = movie.name.trim().ifBlank { "Untitled" },
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = TextPrimary,
-                                        maxLines = 2,
-                                        minLines = 2,
-                                        overflow = TextOverflow.Ellipsis,
-                                        lineHeight = 15.sp,
-                                        modifier = Modifier.fillMaxWidth().heightIn(min = 30.dp)
-                                    )
+                                    viewModel.selectSubject(movie)
                                 }
                             }
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(24.dp))
 
-                    // Action buttons
-                    if (!subject.isTvShow && !viewModel.isLoadingEpisodes) {
-                        Button(
-                            onClick = { viewModel.selectMovieDirect() },
-                            colors = ButtonDefaults.buttonColors(containerColor = AccentPink),
-                            modifier = Modifier.fillMaxWidth().height(56.dp).testTag("play_movie_button"),
-                            shape = RoundedCornerShape(50)
-                        ) {
-                            Icon(Icons.Filled.PlayArrow, contentDescription = "Play", modifier = Modifier.size(23.dp))
-                            Spacer(modifier = Modifier.width(9.dp))
-                            Text("Stream in HD", fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
-                        }
-                        Spacer(modifier = Modifier.height(10.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            OutlinedButton(
-                                onClick = { viewModel.toggleFavorite(subject) },
-                                modifier = Modifier.weight(1f).height(48.dp),
-                                shape = RoundedCornerShape(50),
-                                colors = ButtonDefaults.outlinedButtonColors(containerColor = ObsidianCard, contentColor = TextPrimary),
-                                border = BorderStroke(1.dp, if (isFav) AccentPink.copy(alpha = 0.65f) else Color.White.copy(alpha = 0.14f))
-                            ) {
-                                Icon(if (isFav) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder, contentDescription = "Watchlist", tint = if (isFav) AccentPink else TextPrimary)
-                                Spacer(Modifier.width(7.dp))
-                                Text(if (isFav) "In Watchlist" else "Watchlist", maxLines = 1, fontWeight = FontWeight.SemiBold)
-                            }
-                            OutlinedButton(
-                                onClick = { openDownloadSheet(null) },
-                                modifier = Modifier.weight(1f).height(48.dp).testTag("download_movie_button"),
-                                shape = RoundedCornerShape(50),
-                                colors = ButtonDefaults.outlinedButtonColors(containerColor = ObsidianCard, contentColor = TextPrimary),
-                                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f))
-                            ) {
-                                if (isPreparingDownload) {
-                                    CircularProgressIndicator(color = AccentLime, modifier = Modifier.size(17.dp), strokeWidth = 2.dp)
-                                } else {
-                                    Icon(Icons.Filled.Download, contentDescription = "Download", tint = AccentLime)
-                                }
-                                Spacer(Modifier.width(7.dp))
-                                Text(if (isPreparingDownload) "Preparing" else "Download", maxLines = 1, fontWeight = FontWeight.SemiBold)
-                            }
-                        }
-                    } else if (!viewModel.isAniFam) {
-                        Text(
-                            text = "Seasons",
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = TextPrimary,
-                            modifier = Modifier.padding(bottom = 12.dp)
-                        )
-
-                        // Season Selector Horizontal chips
-                        LazyRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.padding(bottom = 20.dp)
-                        ) {
-                            items(viewModel.seasonsList) { s ->
-                                FilterChip(
-                                    selected = viewModel.selectedSeason == s,
-                                    onClick = { viewModel.loadEpisodesForSeason(s) },
-                                    label = { Text("Season $s") },
-                                    colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = AccentPink,
-                                        selectedLabelColor = Color.White,
-                                        containerColor = ObsidianCard,
-                                        labelColor = TextSecondary
-                                    ),
-                                    border = null
-                                )
-                            }
-                        }
-                    }
                 }
             }
 
