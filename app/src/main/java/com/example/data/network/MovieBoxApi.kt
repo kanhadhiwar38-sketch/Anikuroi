@@ -842,6 +842,17 @@ object MovieBoxRetrofitClient {
             .writeTimeout(25, TimeUnit.SECONDS)
             .retryOnConnectionFailure(true)
             .addInterceptor(CookieInterceptor(prefs))
+            .addInterceptor { chain ->
+                val request = chain.request()
+                if (request.url.encodedPath.contains("/subject-api/play-info")) {
+                    chain.withConnectTimeout(8, TimeUnit.SECONDS)
+                        .withReadTimeout(12, TimeUnit.SECONDS)
+                        .withCallTimeout(18, TimeUnit.SECONDS)
+                        .proceed(request)
+                } else {
+                    chain.proceed(request)
+                }
+            }
             .addInterceptor(MovieBoxSignatureInterceptor(prefs))
             .build()
 
