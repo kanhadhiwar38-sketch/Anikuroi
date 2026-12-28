@@ -845,9 +845,12 @@ object MovieBoxRetrofitClient {
             .addInterceptor { chain ->
                 val request = chain.request()
                 if (request.url.encodedPath.contains("/subject-api/play-info")) {
+                    chain// OkHttp's Interceptor.Chain does not expose withCallTimeout().
+                    // Apply the deadline to the actual Call, then keep the per-request
+                    // connect/read limits on the chain.
+                    chain.call().timeout().timeout(18, TimeUnit.SECONDS)
                     chain.withConnectTimeout(8, TimeUnit.SECONDS)
                         .withReadTimeout(12, TimeUnit.SECONDS)
-                        .withCallTimeout(18, TimeUnit.SECONDS)
                         .proceed(request)
                 } else {
                     chain.proceed(request)
