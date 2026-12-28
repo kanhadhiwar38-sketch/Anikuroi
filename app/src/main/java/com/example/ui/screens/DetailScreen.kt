@@ -201,24 +201,7 @@ fun DetailScreen(viewModel: MovieViewModel) {
                             color = TextPrimary,
                             modifier = Modifier.weight(1f)
                         )
-                        if (!subject.isTvShow) {
-                            IconButton(onClick = { openDownloadSheet(null) }) {
-                                Icon(
-                                    imageVector = Icons.Filled.Download,
-                                    contentDescription = "Download Movie",
-                                    tint = TextPrimary,
-                                    modifier = Modifier.size(28.dp)
-                                )
-                            }
-                        }
-                        IconButton(onClick = { viewModel.toggleFavorite(subject) }) {
-                            Icon(
-                                imageVector = if (isFav) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
-                                contentDescription = "Favorite",
-                                tint = if (isFav) AccentPink else TextPrimary,
-                                modifier = Modifier.size(28.dp)
-                            )
-                        }
+
                     }
 
                     Spacer(modifier = Modifier.height(8.dp))
@@ -392,48 +375,46 @@ fun DetailScreen(viewModel: MovieViewModel) {
                     // Action buttons
                     if (!subject.isTvShow && !viewModel.isLoadingEpisodes) {
                         Button(
-                            onClick = {
-                                viewModel.selectMovieDirect()
-                            },
+                            onClick = { viewModel.selectMovieDirect() },
                             colors = ButtonDefaults.buttonColors(containerColor = AccentPink),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(50.dp)
-                                .testTag("play_movie_button"),
-                            shape = RoundedCornerShape(8.dp)
+                            modifier = Modifier.fillMaxWidth().height(56.dp).testTag("play_movie_button"),
+                            shape = RoundedCornerShape(50)
                         ) {
-                            Icon(Icons.Filled.PlayArrow, contentDescription = "Play")
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("Stream Movie in High Definition", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                            Icon(Icons.Filled.PlayArrow, contentDescription = "Play", modifier = Modifier.size(23.dp))
+                            Spacer(modifier = Modifier.width(9.dp))
+                            Text("Stream in HD", fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
                         }
-
                         Spacer(modifier = Modifier.height(10.dp))
-
-                        OutlinedButton(
-                            onClick = { openDownloadSheet(null) },
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                containerColor = ObsidianCard,
-                                contentColor = Color.White
-                            ),
-                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.25f)),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(50.dp)
-                                .testTag("download_movie_button"),
-                            shape = RoundedCornerShape(8.dp)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            if (isPreparingDownload) {
-                                CircularProgressIndicator(
-                                    color = Color.White,
-                                    modifier = Modifier.size(18.dp),
-                                    strokeWidth = 2.dp
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text("Loading options...", fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                            } else {
-                                Icon(Icons.Filled.Download, contentDescription = "Download Movie", tint = Color.White)
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text("Download Movie", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                            OutlinedButton(
+                                onClick = { viewModel.toggleFavorite(subject) },
+                                modifier = Modifier.weight(1f).height(48.dp),
+                                shape = RoundedCornerShape(50),
+                                colors = ButtonDefaults.outlinedButtonColors(containerColor = ObsidianCard, contentColor = TextPrimary),
+                                border = BorderStroke(1.dp, if (isFav) AccentPink.copy(alpha = 0.65f) else Color.White.copy(alpha = 0.14f))
+                            ) {
+                                Icon(if (isFav) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder, contentDescription = "Watchlist", tint = if (isFav) AccentPink else TextPrimary)
+                                Spacer(Modifier.width(7.dp))
+                                Text(if (isFav) "In Watchlist" else "Watchlist", maxLines = 1, fontWeight = FontWeight.SemiBold)
+                            }
+                            OutlinedButton(
+                                onClick = { openDownloadSheet(null) },
+                                modifier = Modifier.weight(1f).height(48.dp).testTag("download_movie_button"),
+                                shape = RoundedCornerShape(50),
+                                colors = ButtonDefaults.outlinedButtonColors(containerColor = ObsidianCard, contentColor = TextPrimary),
+                                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f))
+                            ) {
+                                if (isPreparingDownload) {
+                                    CircularProgressIndicator(color = AccentLime, modifier = Modifier.size(17.dp), strokeWidth = 2.dp)
+                                } else {
+                                    Icon(Icons.Filled.Download, contentDescription = "Download", tint = AccentLime)
+                                }
+                                Spacer(Modifier.width(7.dp))
+                                Text(if (isPreparingDownload) "Preparing" else "Download", maxLines = 1, fontWeight = FontWeight.SemiBold)
                             }
                         }
                     } else if (!viewModel.isAniFam) {
