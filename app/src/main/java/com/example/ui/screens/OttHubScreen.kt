@@ -663,44 +663,28 @@ fun TopTenRankShelf(
             Box(
                 modifier = Modifier
                     .width(155.dp)
-                    .height(172.dp)
+                    .height(238.dp)
                     .clickable { onMovieClick(movie) }
             ) {
-                // Hollow outline rank number (Visible crisp white stroke outline)
                 Text(
                     text = "${index + 1}",
                     fontSize = 82.sp,
                     fontWeight = FontWeight.Black,
                     style = TextStyle(
                         color = Color(0x77FFFFFF),
-                        drawStyle = Stroke(
-                            miter = 10f,
-                            width = 4f,
-                            join = StrokeJoin.Round
-                        )
+                        drawStyle = Stroke(miter = 10f, width = 4f, join = StrokeJoin.Round)
                     ),
                     modifier = Modifier
                         .align(Alignment.BottomStart)
                         .offset(x = (-2).dp, y = 8.dp)
                 )
-
-                // Poster Card aligned to the right so number sits cleanly on the left
-                Card(
-                    shape = RoundedCornerShape(8.dp),
+                OttPosterCard(
+                    movie = movie,
                     modifier = Modifier
-                        .width(115.dp)
-                        .height(168.dp)
-                        .align(Alignment.CenterEnd),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFF141419))
-                ) {
-                    SmartOttPoster(
-                        posterUrl = movie.poster,
-                        title = movie.name,
-                        isTvShow = movie.isTvShow,
-                        targetWidthPx = 360,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
+                        .width(118.dp)
+                        .align(Alignment.TopEnd),
+                    onClick = { onMovieClick(movie) }
+                )
             }
         }
     }
@@ -729,22 +713,11 @@ fun OttStandardShelf(
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             itemsIndexed(items, key = { idx, item -> "${item.id}_shelf_${title}_$idx" }) { _, movie ->
-                Card(
-                    shape = RoundedCornerShape(8.dp),
-                    modifier = Modifier
-                        .width(112.dp)
-                        .height(165.dp)
-                        .clickable { onMovieClick(movie) },
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFF141419))
-                ) {
-                    SmartOttPoster(
-                        posterUrl = movie.poster,
-                        title = movie.name,
-                        isTvShow = movie.isTvShow,
-                        targetWidthPx = 360,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
+                OttPosterCard(
+                    movie = movie,
+                    modifier = Modifier.width(124.dp),
+                    onClick = { onMovieClick(movie) }
+                )
             }
         }
     }
@@ -870,27 +843,57 @@ fun OttSearchContent(
                     .weight(1f)
             ) {
                 itemsIndexed(searchResults, key = { idx, item -> "${item.id}_search_$idx" }) { _, movie ->
-                    Card(
-                        shape = RoundedCornerShape(8.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .aspectRatio(0.68f)
-                            .clickable { onMovieClick(movie) },
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFF141419))
-                    ) {
-                        SmartOttPoster(
-                            posterUrl = movie.poster,
-                            title = movie.name,
-                            isTvShow = movie.isTvShow,
-                            targetWidthPx = 360,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    }
+                    OttPosterCard(
+                        movie = movie,
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = { onMovieClick(movie) }
+                    )
                 }
             }
         } else {
             Spacer(modifier = Modifier.weight(1f))
         }
+    }
+}
+
+@Composable
+private fun OttPosterCard(
+    movie: MovieSubject,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    val shape = RoundedCornerShape(16.dp)
+    Column(
+        modifier = modifier
+            .clip(shape)
+            .background(Color(0xFF141419))
+            .border(1.dp, Color.White.copy(alpha = 0.08f), shape)
+            .clickable { onClick() }
+            .padding(7.dp)
+    ) {
+        SmartOttPoster(
+            posterUrl = movie.poster,
+            title = movie.name,
+            isTvShow = movie.isTvShow,
+            targetWidthPx = 420,
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(2f / 3f)
+                .clip(RoundedCornerShape(11.dp))
+                .background(Color(0xFF09090B))
+        )
+        Spacer(Modifier.height(9.dp))
+        androidx.compose.material3.Text(
+            text = movie.name.trim().ifBlank { "Untitled" },
+            fontSize = 12.sp,
+            lineHeight = 15.sp,
+            fontWeight = FontWeight.Bold,
+            color = Color.White,
+            maxLines = 2,
+            minLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.fillMaxWidth()
+        )
     }
 }
 
