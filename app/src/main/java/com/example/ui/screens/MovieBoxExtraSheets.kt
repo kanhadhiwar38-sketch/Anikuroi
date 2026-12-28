@@ -39,6 +39,7 @@ import com.example.data.model.CollectionDetail
 import com.example.data.model.MovieSubject
 import com.example.data.model.StaffProfile
 import com.example.ui.theme.*
+import com.example.ui.components.MovieGridItem
 import com.example.ui.viewmodel.MovieViewModel
 
 @Composable
