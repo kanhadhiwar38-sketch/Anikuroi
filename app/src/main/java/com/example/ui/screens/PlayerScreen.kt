@@ -2243,12 +2243,11 @@ androidx.compose.animation.AnimatedVisibility(
     }
 
     @Composable
-    fun PlayerPortraitDetailsPanel() {
+    fun PlayerPortraitDetailsPanel(modifier: Modifier) {
 if (!isFullscreen && !isInPip) {
     Box(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
-            .weight(1f)
     ) {
         if (activeSheet != null) {
             // Player Controller Panels (Subtitles, Dubs & Resolutions)
@@ -5022,7 +5021,7 @@ PlayerControllerOverlay()
         }
 
         // Portrait Details panel scroll container at bottom (only in portrait mode)
-PlayerPortraitDetailsPanel()
+PlayerPortraitDetailsPanel(modifier = Modifier.weight(1f))
 
         } // Close screen-wrapping Column
 
