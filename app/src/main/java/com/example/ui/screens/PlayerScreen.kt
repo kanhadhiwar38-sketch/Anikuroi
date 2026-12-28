@@ -644,7 +644,7 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                     (candidate.url.startsWith("https://", true) || candidate.url.startsWith("http://", true))
             }
             .distinctBy { it.url }
-            .sortedByDescending { it.quality.filter(Char::isDigit).toIntOrNull() ?: 0 }
+            .sortedByDescending { candidate -> candidate.quality.filter { it.isDigit() }.toIntOrNull() ?: 0 }
             .firstOrNull()
         if (next == null) return false
         failedMovieBoxUrls = failedMovieBoxUrls + currentUrl
@@ -1281,6 +1281,14 @@ fun PlayerScreen(viewModel: MovieViewModel) {
         exoPlayer.addListener(listener)
         onDispose {
             exoPlayer.removeListener(listener)
+        }
+    }
+
+    LaunchedEffect(playInfo.streamList, selectedStream, viewModel.isPlaybackLoading) {
+        if (isMovieBoxPlayback && !viewModel.isPlaybackLoading &&
+            selectedStream == null && playInfo.streamList.isEmpty()
+        ) {
+            playbackError = "No playable MovieBox stream was found. Retry or try another available source."
         }
     }
 
