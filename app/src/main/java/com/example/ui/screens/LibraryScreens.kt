@@ -18,6 +18,9 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.ImeAction
@@ -91,6 +94,7 @@ import kotlin.math.roundToInt
 
 
 import com.example.ui.player.*
+import com.example.ui.components.MovieGridItem
 
 @Composable
 fun WatchlistScreen(viewModel: MovieViewModel, onBack: () -> Unit = {}) {
@@ -130,64 +134,49 @@ fun WatchlistScreen(viewModel: MovieViewModel, onBack: () -> Unit = {}) {
                 }
             }
         } else {
-            LazyColumn(
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(minSize = 104.dp),
+                contentPadding = PaddingValues(bottom = 18.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+                modifier = Modifier.fillMaxSize()
             ) {
                 items(favorites) { movie ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                // Maps entities back to subjects
-                                val subjectId = if (viewModel.isAniFam) {
-                                    if (movie.id.startsWith("anifam_")) movie.id else "anifam_${movie.id}"
-                                } else {
-                                    movie.id
-                                }
-                                val subject = MovieSubject(
-                                    id = subjectId,
-                                    name = movie.name,
-                                    poster = movie.poster,
-                                    isTvShow = movie.isTvShow,
-                                    rating = movie.rating,
-                                    year = movie.year
-                                )
-                                viewModel.selectSubject(subject)
-                            }
-                            .background(ObsidianCard, RoundedCornerShape(8.dp))
-                            .padding(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        AsyncImage(
-                            model = movie.poster,
-                            contentDescription = movie.name,
-                            contentScale = ContentScale.Crop, placeholder = androidx.compose.ui.graphics.painter.ColorPainter(androidx.compose.ui.graphics.Color.DarkGray), error = androidx.compose.ui.graphics.painter.ColorPainter(androidx.compose.ui.graphics.Color.DarkGray),
-                            modifier = Modifier
-                                .size(width = 50.dp, height = 75.dp)
-                                .clip(RoundedCornerShape(6.dp))
-                        )
-                        Spacer(modifier = Modifier.width(16.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(movie.name, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
-                            Text((movie.year ?: "Not available") + " • " + if (movie.isTvShow) "TV Show" else "Movie", fontSize = 13.sp, color = TextSecondary)
+                    val subjectId = if (viewModel.isAniFam) {
+                        if (movie.id.startsWith("anifam_")) movie.id else "anifam_${movie.id}"
+                    } else {
+                        movie.id
+                    }
+                    val subject = MovieSubject(
+                        id = subjectId,
+                        name = movie.name,
+                        poster = movie.poster,
+                        isTvShow = movie.isTvShow,
+                        rating = movie.rating,
+                        year = movie.year
+                    )
+                    Box {
+                        MovieGridItem(
+                            movie = subject,
+                            modifier = Modifier.fillMaxWidth(),
+                            titleMaxLines = 2
+                        ) {
+                            viewModel.selectSubject(subject)
                         }
-                        IconButton(onClick = {
-                            val subjectId = if (viewModel.isAniFam) {
-                                if (movie.id.startsWith("anifam_")) movie.id else "anifam_${movie.id}"
-                            } else {
-                                movie.id.removePrefix("moviebox_")
-                            }
-                            val subject = MovieSubject(
-                                id = subjectId,
-                                name = movie.name,
-                                poster = movie.poster,
-                                isTvShow = movie.isTvShow,
-                                rating = movie.rating,
-                                year = movie.year
+                        IconButton(
+                            onClick = { viewModel.toggleFavorite(subject) },
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(10.dp)
+                                .size(30.dp)
+                                .background(Color(0xCC09090B), CircleShape)
+                        ) {
+                            Icon(
+                                Icons.Filled.BookmarkRemove,
+                                contentDescription = "Remove from watchlist",
+                                tint = CinematicRed,
+                                modifier = Modifier.size(17.dp)
                             )
-                            viewModel.toggleFavorite(subject)
-                        }) {
-                            Icon(Icons.Filled.BookmarkRemove, contentDescription = "Remove", tint = CinematicRed)
                         }
                     }
                 }
