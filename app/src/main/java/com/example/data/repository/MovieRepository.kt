@@ -9,6 +9,8 @@ import com.example.data.network.AniFamRetrofitClient
 import com.example.data.network.CastleNetworkClient
 import com.example.data.network.GetListRequest
 import com.example.data.network.MovieBoxApi
+import com.example.data.network.MovieBoxWebPlaybackClient
+import com.example.data.network.MovieBoxWebContract
 import com.example.data.network.MxPlayerNetworkClient
 import com.example.data.preferences.PreferencesManager
 import kotlinx.coroutines.Dispatchers
@@ -968,8 +970,38 @@ class MovieRepository(
         } else {
             try {
                 val rawInfo = api.playInfo(subjectId, season, episode, quality, resourceId)
-                rawInfo.copy(subTitleList = deduplicateSubtitles(rawInfo.subTitleList))
+                val realMobileStreams = rawInfo.streamList.filterNot {
+                    MovieBoxWebContract.isPlaceholderUrl(it.url)
+                }
+                if (realMobileStreams.isNotEmpty()) {
+                    rawInfo.copy(
+                        streamList = realMobileStreams,
+                        subTitleList = deduplicateSubtitles(rawInfo.subTitleList)
+                    )
+                } else {
+                    // The mobile endpoint can return a short anti-piracy preview instead of
+                    // the actual feature stream. Resolve the same subject through the web
+                    // playback contract before exposing a non-playable placeholder to ExoPlayer.
+                    val cachedSubject = detailCache[subjectId]
+                        ?: detailCache[subjectId.removePrefix("moviebox_")]
+                    val webInfo = MovieBoxWebPlaybackClient.resolve(
+                        subjectId = subjectId.removePrefix("moviebox_"),
+                        title = cachedSubject?.name.orEmpty(),
+                        detailUrl = cachedSubject?.deepLink,
+                        season = season,
+                        episode = episode
+                    )
+                    if (webInfo != null && webInfo.streamList.isNotEmpty()) {
+                        webInfo.copy(subTitleList = deduplicateSubtitles(webInfo.subTitleList))
+                    } else {
+                        rawInfo.copy(
+                            streamList = emptyList(),
+                            subTitleList = deduplicateSubtitles(rawInfo.subTitleList)
+                        )
+                    }
+                }
             } catch (e: Exception) {
+                android.util.Log.w("MovieRepository", "MovieBox play-info resolution failed: ${e.message}")
                 PlayInfo(emptyList(), emptyList())
             }
         }
