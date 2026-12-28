@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.ImeAction
@@ -91,71 +92,8 @@ import kotlin.math.roundToInt
 
 
 import com.example.ui.player.*
+import com.example.ui.components.MovieGridItem
 
-@Composable
-fun MovieGridItem(
-    movie: MovieSubject,
-    modifier: Modifier = Modifier.width(110.dp),
-    showRating: Boolean = false,
-    titleMaxLines: Int = 1,
-    onClick: () -> Unit
-) {
-    Column(
-        modifier = modifier
-            .clickable { onClick() }
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(2f / 3f)
-                .clip(RoundedCornerShape(12.dp))
-        ) {
-            val optimalPosterUrl = androidx.compose.runtime.remember(movie.poster) {
-                com.example.util.ImageOptimizer.getOptimalUrl(movie.poster, 360)
-            }
-            val placeholderColor = androidx.compose.runtime.remember(movie.averageHue) {
-                com.example.util.ImageOptimizer.parseAverageHue(movie.averageHue)
-            }
-            val placeholderPainter = androidx.compose.runtime.remember(movie.blurHash, placeholderColor) {
-                com.example.util.ImageOptimizer.getBlurHashPainter(movie.blurHash, 20, 20)
-                    ?: androidx.compose.ui.graphics.painter.ColorPainter(placeholderColor)
-            }
-
-            AsyncImage(
-                model = coil.request.ImageRequest.Builder(LocalContext.current)
-                    .data(optimalPosterUrl)
-                    .memoryCacheKey(optimalPosterUrl)
-                    .diskCacheKey(optimalPosterUrl)
-                    .size(width = 330, height = 480) // Decode at exact 110dp x 160dp card resolution (~3x density) like Vega
-                    .precision(coil.size.Precision.INEXACT) // Fast decoding without full uncompressed bitmap in RAM
-                    .crossfade(false)
-                    .build(),
-                contentDescription = movie.name,
-                contentScale = ContentScale.Crop,
-                placeholder = placeholderPainter,
-                error = placeholderPainter,
-                modifier = Modifier.fillMaxSize()
-            )
-        }
-        Spacer(modifier = Modifier.height(6.dp))
-        Text(
-            text = movie.name,
-            fontSize = 13.sp,
-            lineHeight = 16.sp,
-            fontWeight = FontWeight.Medium,
-            color = TextPrimary,
-            maxLines = titleMaxLines,
-            overflow = TextOverflow.Ellipsis
-        )
-        if (!movie.year.isNullOrBlank() && movie.year != "Not available") {
-            Text(
-                text = movie.year,
-                fontSize = 11.sp,
-                color = TextSecondary
-            )
-        }
-    }
-}
 
 @Composable
 fun SearchScreen(viewModel: MovieViewModel) {
@@ -163,7 +101,7 @@ fun SearchScreen(viewModel: MovieViewModel) {
     val results by viewModel.searchResults.collectAsState()
     var searchInput by remember { mutableStateOf(viewModel.searchQuery) }
     var isSearchSubmitted by remember { mutableStateOf(false) }
-    val searchListState = rememberLazyListState()
+    val searchListState = rememberLazyGridState()
 
     LaunchedEffect(viewModel.customCountryIso) {
         viewModel.loadSearchSuggestions()
@@ -337,72 +275,29 @@ fun SearchScreen(viewModel: MovieViewModel) {
                 }
             }
         } else {
-            LazyColumn(
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(minSize = 104.dp),
                 state = searchListState,
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                contentPadding = PaddingValues(bottom = 20.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
                 modifier = Modifier.fillMaxSize()
             ) {
-                items(results) { movie ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                focusManager.clearFocus()
-                                viewModel.selectSubject(movie)
-                            }
-                            .background(ObsidianCard, RoundedCornerShape(8.dp))
-                            .padding(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                items(results, key = { it.id }) { movie ->
+                    MovieGridItem(
+                        movie = movie,
+                        modifier = Modifier.fillMaxWidth(),
+                        showRating = true,
+                        titleMaxLines = 2
                     ) {
-                        val searchThumb = androidx.compose.runtime.remember(movie.poster) {
-                            com.example.util.ImageOptimizer.getOptimalUrl(movie.poster, 180)
-                        }
-                        AsyncImage(
-                            model = searchThumb,
-                            contentDescription = movie.name,
-                            contentScale = ContentScale.Crop,
-                            placeholder = androidx.compose.ui.graphics.painter.ColorPainter(com.example.util.ImageOptimizer.parseAverageHue(movie.averageHue, androidx.compose.ui.graphics.Color.DarkGray)),
-                            error = androidx.compose.ui.graphics.painter.ColorPainter(androidx.compose.ui.graphics.Color.DarkGray),
-                            modifier = Modifier
-                                .size(width = 60.dp, height = 90.dp)
-                                .clip(RoundedCornerShape(6.dp))
-                        )
-                        Spacer(modifier = Modifier.width(16.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(movie.name, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = TextPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            if (movie.genres.isNotEmpty()) {
-                                Text(movie.genres.joinToString(", "), fontSize = 13.sp, color = TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            }
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                if (!movie.rating.isNullOrBlank() && movie.rating != "Not available") {
-                                    Icon(Icons.Filled.Star, contentDescription = "Rating", tint = AccentAmber, modifier = Modifier.size(14.dp))
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text(movie.rating, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
-                                    Spacer(modifier = Modifier.width(12.dp))
-                                }
-                                Text(movie.year ?: "", fontSize = 12.sp, color = TextSecondary)
-                                if (movie.isTvShow) {
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Box(
-                                        modifier = Modifier
-                                            .background(Color.White.copy(alpha = 0.15f), RoundedCornerShape(3.dp))
-                                            .padding(horizontal = 4.dp, vertical = 1.dp)
-                                    ) {
-                                        Text("TV", fontSize = 10.sp, color = TextSecondary, fontWeight = FontWeight.Bold)
-                                    }
-                                }
-                            }
-                        }
+                        focusManager.clearFocus()
+                        viewModel.selectSubject(movie)
                     }
                 }
-
                 if (viewModel.isSearchLoadingMore) {
                     item {
                         Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(16.dp),
+                            modifier = Modifier.fillMaxWidth().padding(16.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             CircularProgressIndicator(
