@@ -223,20 +223,25 @@ fun MovieGridItem(
     movie: MovieSubject,
     modifier: Modifier = Modifier.width(116.dp),
     showRating: Boolean = false,
-    titleMaxLines: Int = 1,
+    titleMaxLines: Int = 2,
     onClick: () -> Unit
 ) {
+    val cardShape = RoundedCornerShape(16.dp)
     Column(
-        modifier = modifier.clickable { onClick() },
+        modifier = modifier
+            .clip(cardShape)
+            .background(ObsidianCard)
+            .border(1.dp, Color.White.copy(alpha = 0.08f), cardShape)
+            .clickable { onClick() }
+            .padding(7.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .aspectRatio(0.68f)
-                .clip(RoundedCornerShape(15.dp))
-                .background(ObsidianCard)
-                .border(1.dp, Color(0xFF292934), RoundedCornerShape(15.dp))
+                .aspectRatio(2f / 3f)
+                .clip(RoundedCornerShape(11.dp))
+                .background(Color(0xFF09090B))
         ) {
             val posterUrl = remember(movie.poster) {
                 com.example.util.ImageOptimizer.getOptimalUrl(movie.poster, 420)
@@ -253,7 +258,7 @@ fun MovieGridItem(
                     .data(posterUrl)
                     .memoryCacheKey(posterUrl)
                     .diskCacheKey(posterUrl)
-                    .size(width = 360, height = 520)
+                    .size(width = 360, height = 540)
                     .precision(coil.size.Precision.INEXACT)
                     .crossfade(true)
                     .build(),
@@ -263,16 +268,9 @@ fun MovieGridItem(
                 error = placeholderPainter,
                 modifier = Modifier.fillMaxSize()
             )
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .height(58.dp)
-                    .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xCC09090B))))
-            )
             if (showRating && !movie.rating.isNullOrBlank()) {
                 Surface(
-                    modifier = Modifier.align(Alignment.TopEnd).padding(7.dp),
+                    modifier = Modifier.align(Alignment.TopEnd).padding(6.dp),
                     color = Color(0xDD09090B),
                     shape = RoundedCornerShape(9.dp),
                     border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x55FFC66D))
@@ -288,20 +286,24 @@ fun MovieGridItem(
             }
         }
         Text(
-            text = movie.name,
+            text = movie.name.trim().ifBlank { "Untitled" },
             fontSize = 12.sp,
             lineHeight = 15.sp,
-            fontWeight = FontWeight.SemiBold,
+            fontWeight = FontWeight.Bold,
             color = TextPrimary,
             maxLines = titleMaxLines,
-            overflow = TextOverflow.Ellipsis
+            minLines = titleMaxLines.coerceAtMost(2),
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.fillMaxWidth()
         )
         if (!movie.year.isNullOrBlank() && movie.year != "Not available") {
             Text(
                 text = movie.year,
                 fontSize = 10.sp,
                 fontWeight = FontWeight.Medium,
-                color = TextSecondary
+                color = TextSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }
