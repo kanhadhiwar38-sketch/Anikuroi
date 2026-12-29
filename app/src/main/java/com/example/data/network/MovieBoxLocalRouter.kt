@@ -3896,7 +3896,7 @@ class MovieBoxLocalRouter(private val context: Context) {
     private fun movieBoxDetailPath(subjectId: String, fallbackDetailUrl: String?, expectedSubjectType: Int, forceFresh: Boolean = false): String? {
         if (!forceFresh) webDetailPathCache[subjectId]?.let { return it }
         if (forceFresh) webDetailPathCache.remove(subjectId)
-        var detailUrl = fallbackDetailUrl
+        var detailUrl = if (forceFresh) null else fallbackDetailUrl
         var title: String? = null
         var path = MovieBoxWebContract.detailPathFromDetailUrl(detailUrl)
         if (path == null) {
