@@ -1520,9 +1520,9 @@ class MovieBoxLocalRouter(private val context: Context) {
                 path.startsWith("/stream/") -> {
                     val subjectId = path.substringAfter("/stream/").substringBefore("?").substringBefore("/")
 
-                    val season = qParams["season"] ?: "1"
+                    val requestedSeason = qParams["season"]?.toIntOrNull()?.coerceAtLeast(0)
 
-                    val episode = qParams["episode"] ?: "1"
+                    val requestedEpisode = qParams["episode"]?.toIntOrNull()?.coerceAtLeast(0)
 
                     val quality = qParams["quality"] ?: "720p"
 
@@ -1553,15 +1553,16 @@ class MovieBoxLocalRouter(private val context: Context) {
                             movieTitle = (detailData?.get("title") ?: detailData?.get("name") ?: detailData?.get("subjectName") ?: detailData?.get("title_en") ?: "").toString()
 
                             val type = detailData?.get("subjectType") ?: detailData?.get("type") ?: 1
-
-                            val typeNum = type.toString().toDoubleOrNull()?.toInt() ?: 1
-
-                            val hasTvIndicators = (detailData?.get("seNum") != null && (detailData?.get("seNum").toString().toIntOrNull() ?: 0) > 0) ||
-                                detailData?.get("episodeCount") != null ||
-                                detailData?.get("seasonCount") != null ||
+                            val typeText = type.toString().trim().lowercase()
+                            val typeNum = typeText.toDoubleOrNull()?.toInt()
+                            val typeSaysTv = typeNum == 2 || typeText in setOf("tv", "series", "show", "tvshow", "tv_show")
+                            val hasTvIndicators =
+                                ((detailData?.get("seNum") ?: detailData?.get("seasonCount"))?.toString()?.toIntOrNull() ?: 0) > 0 ||
+                                (detailData?.get("episodeCount")?.toString()?.toIntOrNull() ?: 0) > 0 ||
                                 (detailData?.get("seasons") as? List<*>)?.isNotEmpty() == true
 
-                            isMovie = (typeNum == 1) && !hasTvIndicators
+                            // Some MovieBox movie feeds return subjectType=0. Only explicit TV metadata routes as a series.
+                            isMovie = !typeSaysTv && !hasTvIndicators
 
                             val detectors = detailData?.get("resourceDetectors") as? List<Map<String, Any?>> ?: emptyList()
 
@@ -1589,6 +1590,10 @@ class MovieBoxLocalRouter(private val context: Context) {
                             MovieBoxPlaybackDiagnostics.recordDetailStatus("request/parse exception: ${e.javaClass.simpleName}: ${e.message}")
                             MovieBoxPlaybackDiagnostics.recordUpstreamError("official detail request: ${e.javaClass.simpleName}: ${e.message}")
                         }
+
+                        val season = if (isMovie) "0" else (requestedSeason?.takeIf { it > 0 }?.toString() ?: "1")
+                        val episode = if (isMovie) "0" else (requestedEpisode?.takeIf { it > 0 }?.toString() ?: "1")
+                        Log.i("LocalMovieBoxServer", "Playback selection isMovie=" + isMovie + " se=" + season + " ep=" + episode)
 
                         var finalSubjectId = subjectId
 
@@ -1663,7 +1668,8 @@ class MovieBoxLocalRouter(private val context: Context) {
                             subjectId = finalSubjectId,
                             season = if (isMovie) 0 else (resSe?.toIntOrNull() ?: 1),
                             episode = if (isMovie) 0 else (resEp?.toIntOrNull() ?: 1),
-                            detailUrl = webDetailUrl
+                            detailUrl = webDetailUrl,
+                            expectedSubjectType = if (isMovie) 1 else 2
                         )
 
                         var data: Map<String, Any?> = emptyMap()
@@ -3876,7 +3882,7 @@ class MovieBoxLocalRouter(private val context: Context) {
         return null
     }
 
-    private fun movieBoxDetailPath(subjectId: String, fallbackDetailUrl: String?): String? {
+    private fun movieBoxDetailPath(subjectId: String, fallbackDetailUrl: String?, expectedSubjectType: Int): String? {
         webDetailPathCache[subjectId]?.let { return it }
         var detailUrl = fallbackDetailUrl
         var title: String? = null
@@ -3892,18 +3898,18 @@ class MovieBoxLocalRouter(private val context: Context) {
             } catch (_: Exception) {}
         }
         if (path == null && !title.isNullOrBlank()) {
-            path = webSearchDetailPath(subjectId, title)
+            path = webSearchDetailPath(subjectId, title, expectedSubjectType)
         }
         if (path == null) return null
         webDetailPathCache[subjectId] = path
         return path
     }
 
-    private fun webSearchDetailPath(subjectId: String, title: String): String? {
+    private fun webSearchDetailPath(subjectId: String, title: String, expectedSubjectType: Int): String? {
         for (keyword in MovieBoxWebContract.searchKeywords(title)) {
-            val body = MovieBoxWebContract.buildSearchBody(keyword)
+            val body = MovieBoxWebContract.buildSearchBody(keyword, expectedSubjectType)
             val json = webGetJson(MovieBoxWebContract.buildSearchPath(), detailPath = null, postBody = body) ?: continue
-            val path = MovieBoxWebContract.detailPathForSubject(json, subjectId, title)
+            val path = MovieBoxWebContract.detailPathForSubject(json, subjectId, title, expectedSubjectType)
             if (path != null) {
                 Log.i("LocalMovieBoxServer", "Web search resolved detail path for $subjectId")
                 return path
@@ -3916,10 +3922,11 @@ class MovieBoxLocalRouter(private val context: Context) {
         subjectId: String,
         season: Int,
         episode: Int,
-        detailUrl: String?
+        detailUrl: String?,
+        expectedSubjectType: Int
     ): MovieBoxWebPlay? {
         if (subjectId.isBlank()) return null
-        val detailPath = movieBoxDetailPath(subjectId, detailUrl) ?: return null
+        val detailPath = movieBoxDetailPath(subjectId, detailUrl, expectedSubjectType) ?: return null
         val playJson = webGetJson(
             MovieBoxWebContract.buildPlayPath(subjectId, season, episode, detailPath),
             detailPath
