@@ -3890,7 +3890,6 @@ class MovieBoxLocalRouter(private val context: Context) {
                     .header("Referer", referer)
                     .header("Origin", MovieBoxWebContract.ORIGIN)
                     .header("User-Agent", MovieBoxWebContract.USER_AGENT)
-                    .header("X-Client-Token", MovieBoxWebContract.webClientToken())
                     .header("Authorization", "Bearer $bearer")
                 if (postBody != null) {
                     requestBuilder.post(postBody.toRequestBody("application/json;charset=UTF-8".toMediaTypeOrNull()))
