@@ -235,12 +235,12 @@ object MovieBoxWebContract {
                 )
             )
         }
-        val ordered = streams
-            .sortedWith(
-                compareByDescending<MovieBoxWebStream> { it.resolution }
-                    .thenByDescending { it.size.toLongOrNull() ?: 0L }
-            )
-            .take(8)
+        // Keep every valid resolved entry: a later CDN host may still be healthy
+        // when the preferred host is rate-limited.
+        val ordered = streams.sortedWith(
+            compareByDescending<MovieBoxWebStream> { it.resolution }
+                .thenByDescending { it.size.toLongOrNull() ?: 0L }
+        )
         MovieBoxPlaybackDiagnostics.recordStreamCounts(array.length(),rejected,ordered.size)
         return MovieBoxWebPlay(ordered,emptyList(),candidateCount=array.length(),rejectedCount=rejected)
     }
