@@ -1316,9 +1316,10 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                     streamRetryCount += 1
                     isRetryingStream = true
                     playbackError = "Stream interrupted — refreshing…"
-                    viewModel.retryCurrentStream(failedPos) {
-                        mediaRebuildTick += 1
-                    }
+                    viewModel.retryCurrentStream(
+                        resumePositionMs = failedPos,
+                        onStreamResolved = { mediaRebuildTick += 1 }
+                    )
                 } else {
                     isRetryingStream = false
                     playbackError = if (isMovieBoxPlayback && !isEpisodeContent) {
