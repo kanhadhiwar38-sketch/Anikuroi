@@ -2686,7 +2686,9 @@ class MovieBoxLocalRouter(private val context: Context) {
                             try {
                                 val m3u8Req = Request.Builder().url(workingUrl)
                                 if (workingCookie.isNotEmpty()) m3u8Req.header("Cookie", workingCookie)
-                                m3u8Req.header("User-Agent", "MovieBox/4.0.02 (Android 14; Pixel 6)")
+                                m3u8Req.header("Referer", MovieBoxWebContract.ORIGIN + "/")
+                                m3u8Req.header("Origin", MovieBoxWebContract.ORIGIN)
+                                m3u8Req.header("User-Agent", MovieBoxWebContract.MEDIA_UA)
                                 val m3u8Resp = okHttpClient.newCall(m3u8Req.build()).execute()
                                 if (m3u8Resp.isSuccessful) {
                                     val m3u8Body = m3u8Resp.body?.string() ?: ""
@@ -2701,7 +2703,9 @@ class MovieBoxLocalRouter(private val context: Context) {
                             try {
                                 val mpdReq = Request.Builder().url(workingUrl)
                                 if (workingCookie.isNotEmpty()) mpdReq.header("Cookie", workingCookie)
-                                mpdReq.header("User-Agent", "MovieBoxPro/16.2.1 (Android 14; com.community.mbox.in)")
+                                mpdReq.header("Referer", MovieBoxWebContract.ORIGIN + "/")
+                                mpdReq.header("Origin", MovieBoxWebContract.ORIGIN)
+                                mpdReq.header("User-Agent", MovieBoxWebContract.MEDIA_UA)
                                 val mpdResp = okHttpClient.newCall(mpdReq.build()).execute()
                                 if (mpdResp.isSuccessful) {
                                     val mpdBody = mpdResp.body?.string() ?: ""
@@ -3850,6 +3854,7 @@ class MovieBoxLocalRouter(private val context: Context) {
                     .header("Referer", referer)
                     .header("Origin", MovieBoxWebContract.ORIGIN)
                     .header("User-Agent", MovieBoxWebContract.USER_AGENT)
+                    .header("X-Client-Token", MovieBoxWebContract.webClientToken())
                     .header("Authorization", "Bearer $bearer")
                 if (postBody != null) {
                     requestBuilder.post(postBody.toRequestBody("application/json;charset=UTF-8".toMediaTypeOrNull()))
