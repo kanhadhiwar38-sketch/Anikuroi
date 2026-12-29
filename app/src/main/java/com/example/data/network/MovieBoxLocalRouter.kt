@@ -1585,7 +1585,10 @@ class MovieBoxLocalRouter(private val context: Context) {
 
                             }
 
-                        } catch (e: Exception) {}
+                        } catch (e: Exception) {
+                            MovieBoxPlaybackDiagnostics.recordDetailStatus("request/parse exception: ${e.javaClass.simpleName}: ${e.message}")
+                            MovieBoxPlaybackDiagnostics.recordUpstreamError("official detail request: ${e.javaClass.simpleName}: ${e.message}")
+                        }
 
                         var finalSubjectId = subjectId
 
@@ -1698,6 +1701,21 @@ class MovieBoxLocalRouter(private val context: Context) {
                         data = responseMap["data"] as? Map<String, Any?> ?: emptyMap<String, Any?>()
 
                         streams = (data["streamList"] as? List<Map<String, Any?>> ?: data["streams"] as? List<Map<String, Any?>> ?: emptyList()).toMutableList()
+                        val mobileAcceptedCount = streams.count { st ->
+                            val streamUrl = st["url"]?.toString().orEmpty()
+                            streamUrl.startsWith("https://", ignoreCase = true) && !isMovieBoxTrapUrl(streamUrl)
+                        }
+                        MovieBoxPlaybackDiagnostics.recordStreamCounts(
+                            total = streams.size,
+                            rejected = streams.size - mobileAcceptedCount,
+                            accepted = mobileAcceptedCount
+                        )
+                        val mobileApiCode = responseMap["code"]?.toString()
+                        if (!mobileApiCode.isNullOrBlank() && mobileApiCode != "0" && mobileApiCode != "200") {
+                            MovieBoxPlaybackDiagnostics.recordUpstreamError("mobile play-info API code=$mobileApiCode message=${responseMap["msg"] ?: responseMap["message"] ?: "none"}")
+                        } else if (mobileAcceptedCount == 0) {
+                            MovieBoxPlaybackDiagnostics.recordUpstreamError("mobile play-info returned no accepted full streams; API code=${mobileApiCode ?: "missing"}")
+                        }
 
                         globalCookie = responseMap["signCookie"] ?: data["signCookie"] ?: ""
 
