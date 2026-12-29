@@ -163,15 +163,23 @@ class MovieBoxTokenSigner(
             else -> "Asia/Kolkata"
         }
 
-        val isCacheable = (method == "GET" && !endpoint.contains("profile") && !endpoint.contains("see-list-v2")) ||
-                endpoint.contains("/subject-api/get") ||
+        // Playback/detail responses contain short-lived signed CDN URLs and must never
+        // be reused from either the in-memory or persistent API response cache.
+        val isPlaybackLookup = endpoint.contains("/subject-api/get") ||
+            endpoint.contains("/subject-api/play-info") ||
+            endpoint.contains("/subject-api/season-info") ||
+            endpoint.contains("/subject-api/get-ext-captions") ||
+            endpoint.contains("/wefeed-tv-bff/subject/play-info") ||
+            endpoint.contains("/resource/") ||
+            endpoint.contains("/ugc/video/") ||
+            endpoint.contains("sniffer")
+        val isCacheable = !isPlaybackLookup && (
+            (method == "GET" && !endpoint.contains("profile") && !endpoint.contains("see-list-v2")) ||
                 endpoint.contains("/subject-api/trending") ||
                 endpoint.contains("/subject-api/top-rec") ||
                 endpoint.contains("/subject-api/search") ||
-                endpoint.contains("/subject-api/search-rank") ||
-                endpoint.contains("/subject-api/season-info") ||
-                endpoint.contains("/subject-api/play-info") ||
-                endpoint.contains("/subject-api/get-ext-captions")
+                endpoint.contains("/subject-api/search-rank")
+        )
 
         val cacheKey = "$method|$endpoint|${queryParams.entries.sortedBy { it.key }.joinToString("&") { "${it.key}=${it.value}" }}|$bodyString|$region|$spCode"
 
