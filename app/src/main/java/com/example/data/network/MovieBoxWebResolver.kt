@@ -116,11 +116,11 @@ object MovieBoxWebContract {
 
     fun buildSearchPath(): String = "/wefeed-h5api-bff/subject/search"
 
-    fun buildSearchBody(keyword: String): String = JSONObject()
+    fun buildSearchBody(keyword: String, subjectType: Int = 0): String = JSONObject()
         .put("keyword", keyword)
         .put("page", 1)
         .put("perPage", 24)
-        .put("subjectType", 0)
+        .put("subjectType", subjectType)
         .toString()
 
     /** Search terms to try when a title's mobile detail has no `detailUrl`. */
@@ -135,7 +135,7 @@ object MovieBoxWebContract {
     }
 
     /** Exact ID first, then conservative normalized-title matching for CAM/Hindi/dub variants. */
-    fun detailPathForSubject(searchResponse:JSONObject,subjectId:String,targetTitle:String?=null):String? {
+    fun detailPathForSubject(searchResponse:JSONObject,subjectId:String,targetTitle:String?=null,expectedSubjectType:Int?=null):String? {
         val target=subjectId.trim()
         if(target.isEmpty())return null
         val data=searchResponse.optJSONObject("data")
@@ -144,6 +144,10 @@ object MovieBoxWebContract {
         var fallback:Pair<Double,String>?=null
         for(index in 0 until items.length()){
             val item=items.optJSONObject(index)?:continue
+            val itemType = item.opt("subjectType").takeUnless { it == null || it == JSONObject.NULL }
+                ?: item.opt("type").takeUnless { it == null || it == JSONObject.NULL }
+            val parsedType = itemType?.toString()?.toDoubleOrNull()?.toInt()
+            if (expectedSubjectType != null && parsedType != null && parsedType != expectedSubjectType) continue
             val id=textId(item.opt("subjectId")).ifEmpty{textId(item.opt("id"))}
             val detail=item.str("detailPath")?:item.str("detailUrl")
             val path=detailPathFromDetailUrl(detail)?:continue
