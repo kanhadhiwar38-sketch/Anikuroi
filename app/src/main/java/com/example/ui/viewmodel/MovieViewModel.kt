@@ -1692,7 +1692,12 @@ class MovieViewModel(application: Application) : AndroidViewModel(application) {
                 applyMxPlayerAudioTracks(subject)
                 val newStream = selectStreamByPreference(resolvedPlayInfo.streamList, defaultStreamQuality)
                 if (newStream == null) {
-                    streamRefreshError = "Could not find a playable stream. Please try again."
+                    streamRefreshError = if (forceFresh) {
+                        "HTTP 429 (rate limited) or no fresh MovieBox CDN stream was returned. Retry later.\n" +
+                            com.example.data.network.MovieBoxPlaybackDiagnostics.snapshot(subject.id)
+                    } else {
+                        "Could not find a playable stream. Please try again."
+                    }
                     return@launch
                 }
 
