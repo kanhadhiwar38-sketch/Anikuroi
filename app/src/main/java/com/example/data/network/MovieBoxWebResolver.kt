@@ -385,7 +385,7 @@ object MovieBoxWebPlaybackClient {
     if(!res.isSuccessful){MovieBoxPlaybackDiagnostics.recordUpstreamError("web guest bootstrap HTTP ${res.code}");return null}
     val token=try{JSONObject(res.header("x-user").orEmpty()).optString("token")}catch(_:Exception){""}
     if(token.isBlank()){MovieBoxPlaybackDiagnostics.recordUpstreamError("web guest bootstrap missing x-user token");return null}
-    bearerToken=token;bearerExpiresAt=System.currentTimeMillis()+25*60*1000L;token
+    bearerToken=token;bearerExpiresAt=System.currentTimeMillis()+30*60*1000L;token
    }
   }catch(e:Exception){MovieBoxPlaybackDiagnostics.recordUpstreamError("web guest bootstrap ${e.javaClass.simpleName}: ${e.message}");null}
  }
@@ -398,7 +398,7 @@ object MovieBoxWebPlaybackClient {
      val b=okhttp3.Request.Builder().url(MovieBoxWebContract.WEB_API+path)
       .header("User-Agent",MovieBoxWebContract.USER_AGENT)
       .header("Referer",if(detailPath.isNullOrBlank())MovieBoxWebContract.ORIGIN+"/" else MovieBoxWebContract.ORIGIN+"/detail/$detailPath")
-      .header("Origin",MovieBoxWebContract.ORIGIN).header("X-Client-Token",MovieBoxWebContract.webClientToken())
+      .header("Origin",MovieBoxWebContract.ORIGIN)
       .header("Accept","application/json, text/plain, */*")
      if(!bearer.isNullOrBlank())b.header("Authorization","Bearer $bearer")
      if(method=="POST"){b.post((body?:"{}").toRequestBody("application/json; charset=utf-8".toMediaType()));b.header("Content-Type","application/json")}
