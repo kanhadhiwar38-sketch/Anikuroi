@@ -973,6 +973,7 @@ class MovieRepository(
             val rawInfo = try {
                 api.playInfo(subjectId, season, episode, quality, resourceId)
             } catch (e: Exception) {
+                MovieBoxPlaybackDiagnostics.recordUpstreamError("mobile play-info exception: ${e.javaClass.simpleName}: ${e.message}")
                 android.util.Log.w("MovieRepository", "MovieBox mobile play-info failed: ${e.message}")
                 PlayInfo()
             }
@@ -1002,10 +1003,9 @@ class MovieRepository(
                 if (webInfo != null && webInfo.streamList.isNotEmpty()) {
                     webInfo.copy(subTitleList = deduplicateSubtitles(webInfo.subTitleList))
                 } else {
-                    rawInfo.copy(
-                        streamList = emptyList(),
-                        subTitleList = deduplicateSubtitles(rawInfo.subTitleList)
-                    )
+                    android.util.Log.e("MovieRepository","MovieBox has no playable stream. Diagnostics: " +
+                        MovieBoxPlaybackDiagnostics.snapshot(subjectId.removePrefix("moviebox_")))
+                    rawInfo.copy(streamList=emptyList(),subTitleList=deduplicateSubtitles(rawInfo.subTitleList))
                 }
             }
         }
