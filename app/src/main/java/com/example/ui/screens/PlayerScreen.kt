@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.example.data.local.FavoriteEntity
 import com.example.data.local.HistoryEntity
+import com.example.data.network.MovieBoxPlaybackDiagnostics
 import com.example.data.model.Episode
 import com.example.data.model.MovieSubject
 import com.example.data.model.StreamItem
