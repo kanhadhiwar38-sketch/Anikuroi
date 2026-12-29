@@ -124,11 +124,12 @@ object MovieBoxWebContract {
 
     fun buildSearchPath(): String = "/wefeed-h5api-bff/subject/search"
 
-    fun buildSearchBody(keyword: String, subjectType: Int = 0): String = JSONObject()
+    fun buildSearchBody(keyword: String): String = JSONObject()
         .put("keyword", keyword)
         .put("page", 1)
         .put("perPage", 24)
-        .put("subjectType", subjectType)
+        // Match upstream web-client requests; filter movie/series results locally.
+        .put("subjectType", 0)
         .toString()
 
     /** Search terms to try when a title's mobile detail has no `detailUrl`. */
@@ -230,6 +231,7 @@ object MovieBoxWebContract {
                     quality = label,
                     resolution = resolution ?: 0,
                     size = size,
+                    cookie = stream.str("cookie") ?: stream.str("signCookie") ?: "",
                 )
             )
         }
@@ -352,6 +354,7 @@ data class MovieBoxWebStream(
     val quality: String,
     val resolution: Int,
     val size: String,
+    val cookie: String = "",
 )
 
 data class MovieBoxWebCaption(val lan: String, val lanName: String, val url: String)
@@ -416,7 +419,7 @@ object MovieBoxWebPlaybackClient {
   var detailPath=if(forceFresh) null else MovieBoxWebContract.detailPathFromDetailUrl(detailUrl)
   if(detailPath!=null)MovieBoxPlaybackDiagnostics.recordSearchMatch("detailUrl supplied")
   if(detailPath==null)for(keyword in MovieBoxWebContract.searchKeywords(title)){
-   val search=request(MovieBoxWebContract.buildSearchPath(),"POST",MovieBoxWebContract.buildSearchBody(keyword,expectedSubjectType))?:continue
+   val search=request(MovieBoxWebContract.buildSearchPath(),"POST",MovieBoxWebContract.buildSearchBody(keyword))?:continue
    detailPath=MovieBoxWebContract.detailPathForSubject(search,safeId,title,expectedSubjectType);if(detailPath!=null)break
   }
   val resolved=detailPath?:run{MovieBoxPlaybackDiagnostics.recordSearchMatch("no detailPath found for subject/title");return null}
@@ -428,7 +431,7 @@ object MovieBoxWebPlaybackClient {
    MovieBoxPlaybackDiagnostics.recordUpstreamError("web play API code=$apiCode restricted=" + parsed.restricted + "; no accepted streams")
    return null
   }
-  val streams=parsed.streams.map{com.example.data.model.StreamItem(quality=it.quality,url=it.url,size=it.size,cookie=MovieBoxWebContract.MEDIA_COOKIE)}
+  val streams=parsed.streams.map{com.example.data.model.StreamItem(quality=it.quality,url=it.url,size=it.size,cookie=it.cookie.ifBlank { MovieBoxWebContract.MEDIA_COOKIE })}
   val captions=MovieBoxWebContract.parseCaptions(playJson).map{com.example.data.model.SubtitleItem(language=it.lanName,url=it.url)}
   return com.example.data.model.PlayInfo(streamList=streams,subTitleList=captions)
  }
