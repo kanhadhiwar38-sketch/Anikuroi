@@ -310,6 +310,12 @@ fun PlayerScreen(viewModel: MovieViewModel) {
     val previewHeaders = remember(rawUrl, selectedCookie, viewModel.isAniFam) {
         val map = mutableMapOf<String, String>()
         map["User-Agent"] = if (viewModel.isAniFam) "okhttp/4.12.0" else "MovieBoxPro/16.2.1 (Android 14; com.community.mbox.in)"
+        val isMovieBoxHeaders = !viewModel.isCastle && !viewModel.isAniFam && !viewModel.isMxPlayer &&
+            !subject.id.startsWith("pikashow_", ignoreCase = true)
+        if (isMovieBoxHeaders) {
+            map["Referer"] = "${com.example.data.network.MovieBoxWebContract.ORIGIN}/"
+            map["Origin"] = com.example.data.network.MovieBoxWebContract.ORIGIN
+        }
         if (viewModel.isAniFam || rawUrl.contains("dramahot.top") || rawUrl.contains("zokoanime") || rawUrl.contains("hakunaymatata")) {
             map["Referer"] = "https://zokoanime.video/"
             map["Origin"] = "https://zokoanime.video"
@@ -621,6 +627,8 @@ fun PlayerScreen(viewModel: MovieViewModel) {
     var streamRetryCount by remember { mutableStateOf(0) }
     var isRetryingStream by remember { mutableStateOf(false) }
     var failedMovieBoxUrls by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var movieBox429SameUrlRetryDone by remember { mutableStateOf(false) }
+    var movieBox429RefreshAttempted by remember { mutableStateOf(false) }
     // Bumps the media LaunchedEffect keys so a re-resolved (possibly identical) URL is rebuilt too
     var mediaRebuildTick by remember { mutableStateOf(0) }
     val playbackRetryScope = rememberCoroutineScope()
@@ -633,6 +641,10 @@ fun PlayerScreen(viewModel: MovieViewModel) {
         streamRetryCount = 0
         failedMovieBoxUrls = emptySet()
         playbackError = null
+    }
+    LaunchedEffect(viewModel.currentEpisode?.episodeId, subject.id) {
+        movieBox429SameUrlRetryDone = false
+        movieBox429RefreshAttempted = false
     }
 
     fun switchToNextMovieBoxSource(reason: String): Boolean {
@@ -1272,23 +1284,27 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                     MovieBoxPlaybackDiagnostics.recordHttp429(failedUri, http429.headerFields, previewHeaders)
                     failedMovieBoxUrls = failedMovieBoxUrls + failedUri
                     if (switchToNextMovieBoxSource("MovieBox CDN returned HTTP 429; trying another available mirror.")) return
-                    if (retryKey == streamRetryKey && streamRetryCount < 2) {
-                        streamRetryCount += 1
+                    if (retryKey == streamRetryKey && !movieBox429SameUrlRetryDone) {
+                        movieBox429SameUrlRetryDone = true
                         isRetryingStream = true
-                        playbackError = if (streamRetryCount == 1) "HTTP 429 — retrying briefly…" else "HTTP 429 — requesting a fresh MovieBox stream…"
-                        val retryNumber = streamRetryCount
+                        playbackError = "HTTP 429 — retrying briefly…"
                         playbackRetryScope.launch {
-                            val backoffMs = if (retryNumber == 1) 900L else 1500L
-                            delay(backoffMs + kotlin.random.Random.nextLong(100L, 650L))
-                            if (retryNumber == 1) {
-                                exoPlayer.seekTo(failedPos)
-                                exoPlayer.prepare()
-                                exoPlayer.playWhenReady = true
-                            } else {
-                                viewModel.retryCurrentStream(failedPos, onStreamResolved = {
-                                    mediaRebuildTick += 1
-                                }, forceFresh = true)
-                            }
+                            delay(900L + kotlin.random.Random.nextLong(100L, 650L))
+                            exoPlayer.seekTo(failedPos)
+                            exoPlayer.prepare()
+                            exoPlayer.playWhenReady = true
+                        }
+                        return
+                    }
+                    if (retryKey == streamRetryKey && !movieBox429RefreshAttempted) {
+                        movieBox429RefreshAttempted = true
+                        isRetryingStream = true
+                        playbackError = "HTTP 429 — requesting a fresh MovieBox stream…"
+                        playbackRetryScope.launch {
+                            delay(1500L + kotlin.random.Random.nextLong(150L, 700L))
+                            viewModel.retryCurrentStream(failedPos, onStreamResolved = {
+                                mediaRebuildTick += 1
+                            }, forceFresh = true)
                         }
                         return
                     }
@@ -5049,6 +5065,8 @@ PlayerControllerOverlay()
                                 playbackError = null
                                 viewModel.streamRefreshError = null
                                 val pos = exoPlayer.currentPosition.coerceAtLeast(0L)
+                                movieBox429SameUrlRetryDone = false
+                                movieBox429RefreshAttempted = false
                                 viewModel.retryCurrentStream(pos, onStreamResolved = { mediaRebuildTick += 1 }, forceFresh = isMovieBoxPlayback)
                             }) {
                                 Text("Retry", color = AccentPink, fontWeight = FontWeight.Bold)
