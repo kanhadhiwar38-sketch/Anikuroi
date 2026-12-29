@@ -14,12 +14,20 @@ object MovieBoxPlaybackDiagnostics {
  @Volatile private var streamCounts="not parsed"
  @Volatile private var lastUpstreamError="none"
  @Volatile private var lastPlayerError="none"
+ @Volatile private var lastHttp429="none"
+ fun recordHttp429(url:String,responseHeaders:Map<String,List<String>>,requestHeaders:Map<String,String>){
+  val host=runCatching{URI(url).host?:"unknown"}.getOrDefault("unknown")
+  val useful=responseHeaders.filterKeys{key->key.equals("Retry-After",true)||key.equals("Date",true)||key.equals("Server",true)||key.equals("Via",true)||key.equals("Content-Type",true)||key.equals("CF-Ray",true)||key.startsWith("X-RateLimit-",true)||key.startsWith("X-Cache",true)}
+  val req="Referer=${requestHeaders.entries.firstOrNull{it.key.equals("Referer",true)}?.value?:"missing"}; Origin=${requestHeaders.entries.firstOrNull{it.key.equals("Origin",true)}?.value?:"missing"}; User-Agent=${requestHeaders.entries.firstOrNull{it.key.equals("User-Agent",true)}?.value?:"missing"}; Cookie=${if(requestHeaders.keys.any{it.equals("Cookie",true)})"present (redacted)" else "none"}"
+  lastHttp429="HTTP 429 host=$host responseHeaders=$useful requestHeaders={$req}"
+  lastPlayerError=lastHttp429.take(400)
+ }
  fun recordDetailStatus(value:String){detailStatus=value.take(240)}
  fun recordSearchMatch(value:String){searchMatch=value.take(240)}
  fun recordStreamCounts(total:Int,rejected:Int,accepted:Int){streamCounts="data.streams=$total accepted=$accepted rejected=$rejected"}
  fun recordUpstreamError(value:String){lastUpstreamError=value.take(400)}
  fun recordPlayerError(value:String){lastPlayerError=value.take(400)}
- fun snapshot(subjectId:String):String="subject=$subjectId; detail=$detailStatus; webSearch=$searchMatch; $streamCounts; lastUpstreamError=$lastUpstreamError; lastExoPlayerError=$lastPlayerError"
+ fun snapshot(subjectId:String):String="subject=$subjectId; detail=$detailStatus; webSearch=$searchMatch; $streamCounts; lastUpstreamError=$lastUpstreamError; lastHttp429=$lastHttp429; lastExoPlayerError=$lastPlayerError"
 }
 
 /**
@@ -378,10 +386,10 @@ object MovieBoxWebPlaybackClient {
    }
   }catch(e:Exception){MovieBoxPlaybackDiagnostics.recordUpstreamError("web guest bootstrap ${e.javaClass.simpleName}: ${e.message}");null}
  }
- fun resolve(subjectId:String,title:String,detailUrl:String?,season:Int,episode:Int):com.example.data.model.PlayInfo?{
+ fun resolve(subjectId:String,title:String,detailUrl:String?,season:Int,episode:Int,forceFresh:Boolean=false):com.example.data.model.PlayInfo?{
   val safeId=subjectId.trim();if(safeId.isEmpty())return null
   fun request(path:String,method:String="GET",body:String?=null,detailPath:String?=null):JSONObject?{
-   var bearer=guestBearer()
+   var bearer=guestBearer(forceFresh)
    for(attempt in 0..1){
     try{
      val b=okhttp3.Request.Builder().url(MovieBoxWebContract.WEB_API+path)
@@ -405,7 +413,7 @@ object MovieBoxWebPlaybackClient {
    }
    return null
   }
-  var detailPath=MovieBoxWebContract.detailPathFromDetailUrl(detailUrl)
+  var detailPath=if(forceFresh) null else MovieBoxWebContract.detailPathFromDetailUrl(detailUrl)
   if(detailPath!=null)MovieBoxPlaybackDiagnostics.recordSearchMatch("detailUrl supplied")
   if(detailPath==null)for(keyword in MovieBoxWebContract.searchKeywords(title)){
    val search=request(MovieBoxWebContract.buildSearchPath(),"POST",MovieBoxWebContract.buildSearchBody(keyword))?:continue
