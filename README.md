@@ -10,8 +10,8 @@
 
 <p align="center">
   <a href="https://github.com/Sagar96670/Anikuroi/releases/latest"><img src="https://img.shields.io/badge/Download_APK-Latest-E50914.svg?style=for-the-badge&logo=android&logoColor=white" alt="Download AniKuroi APK"/></a>
-  <a href="https://github.com/Sagar96670/Anikuroi/releases/latest"><img src="https://img.shields.io/badge/Official_Website-anyfilm.pages.dev-1E88E5.svg?style=for-the-badge&logo=googlechrome&logoColor=white" alt="AniKuroi Releases"/></a>
-  <a href="https://t.me/AnyFilmOfficial"><img src="https://img.shields.io/badge/Telegram-@AnyFilmOfficial-26A5E4.svg?style=for-the-badge&logo=telegram&logoColor=white" alt="Join AniKuroi Telegram"/></a>
+  <a href="https://github.com/Sagar96670/Anikuroi/releases/latest"><img src="https://img.shields.io/badge/AniKuroi_Releases-GitHub-1E88E5.svg?style=for-the-badge&logo=googlechrome&logoColor=white" alt="AniKuroi Releases"/></a>
+  <a href="https://t.me/AnyFilmOfficial"><img src="https://img.shields.io/badge/Telegram-Community-26A5E4.svg?style=for-the-badge&logo=telegram&logoColor=white" alt="Join AniKuroi Telegram"/></a>
 </p>
 
 <p align="center">
@@ -27,7 +27,7 @@
 
 > [!WARNING]
 > **Official Sources & Security Notice:**
-> **[https://github.com/Sagar96670/Anikuroi/releases/latest](https://github.com/Sagar96670/Anikuroi/releases/latest)**, our official GitHub repository (`github.com/solo12345689/AnyFilm`), and our official Telegram channel (**[@AnyFilmOfficial](https://t.me/AnyFilmOfficial)**) are the **only official sources** for AnyFilm. APKs downloaded from any other third-party website or mirror may be modified and could contain **viruses or malware**. Always download directly from **[https://github.com/Sagar96670/Anikuroi/releases/latest](https://github.com/Sagar96670/Anikuroi/releases/latest)**, our [GitHub Releases](https://github.com/Sagar96670/Anikuroi/releases/latest), or **[@AnyFilmOfficial](https://t.me/AnyFilmOfficial)**.
+> **[https://github.com/Sagar96670/Anikuroi/releases/latest](https://github.com/Sagar96670/Anikuroi/releases/latest)**, our official GitHub repository (`github.com/Sagar96670/Anikuroi`), and our official Telegram channel (**[Telegram channel](https://t.me/AnyFilmOfficial)**) are the **only official sources** for AniKuroi. APKs downloaded from any other third-party website or mirror may be modified and could contain **viruses or malware**. Always download directly from **[https://github.com/Sagar96670/Anikuroi/releases/latest](https://github.com/Sagar96670/Anikuroi/releases/latest)**, our [GitHub Releases](https://github.com/Sagar96670/Anikuroi/releases/latest), or **[Telegram channel](https://t.me/AnyFilmOfficial)**.
 
 ---
 
