@@ -623,6 +623,7 @@ fun PlayerScreen(viewModel: MovieViewModel) {
     var failedMovieBoxUrls by remember { mutableStateOf<Set<String>>(emptySet()) }
     // Bumps the media LaunchedEffect keys so a re-resolved (possibly identical) URL is rebuilt too
     var mediaRebuildTick by remember { mutableStateOf(0) }
+    val playbackRetryScope = rememberCoroutineScope()
 
     val isMovieBoxPlayback = !viewModel.isCastle && !viewModel.isAniFam && !viewModel.isMxPlayer &&
         !subject.id.startsWith("pikashow_", ignoreCase = true)
@@ -928,16 +929,19 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                 httpDataSourceFactory.setDefaultRequestProperties(requestHeaders)
             }
 
-            // 1. Wrap base HTTP DataSource with on-disk LRU media cache for zero-stutter seeks and zero repeated downloads
-            val cacheDataSourceFactory = androidx.media3.datasource.cache.CacheDataSource.Factory()
-                .setCache(VideoCacheManager.getCache(context))
-                .setUpstreamDataSourceFactory(httpDataSourceFactory)
-                .setCacheKeyFactory { VideoCacheManager.getCacheKey(it.uri) }
-                .setFlags(androidx.media3.datasource.cache.CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+            // MovieBox signed CDN URLs can be throttled independently of their tokenless cache key.
+            // Never serve MovieBox media bytes from disk cache; other providers retain the existing LRU cache.
+            val playbackDataSourceFactory: androidx.media3.datasource.DataSource.Factory =
+                if (isMovieBoxSource) httpDataSourceFactory else
+                    androidx.media3.datasource.cache.CacheDataSource.Factory()
+                        .setCache(VideoCacheManager.getCache(context))
+                        .setUpstreamDataSourceFactory(httpDataSourceFactory)
+                        .setCacheKeyFactory { VideoCacheManager.getCacheKey(it.uri) }
+                        .setFlags(androidx.media3.datasource.cache.CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
 
-            // 2. Option B (RAM DataSource): Intercepts preview .m3u8 requests in RAM without touching disk or local proxy
+            // RAM playlist interception remains available for providers that use it.
             val effectiveDataSourceFactory = androidx.media3.datasource.DataSource.Factory {
-                val upstream = cacheDataSourceFactory.createDataSource()
+                val upstream = playbackDataSourceFactory.createDataSource()
                 object : androidx.media3.datasource.DataSource {
                     private var activeSource: androidx.media3.datasource.DataSource = upstream
 
@@ -1260,15 +1264,46 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                 viewModel.playbackProgressMs = failedPos
 
                 val retryKey = viewModel.currentEpisode?.episodeId ?: streamUrl
-                if (switchToNextMovieBoxSource("This MovieBox source failed.")) return
+                val http429 = generateSequence(error as Throwable?) { it.cause }
+                    .filterIsInstance<androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException>()
+                    .firstOrNull { it.responseCode == 429 }
+                if (http429 != null && isMovieBoxPlayback) {
+                    val failedUri = http429.dataSpec.uri.toString()
+                    MovieBoxPlaybackDiagnostics.recordHttp429(failedUri, http429.headerFields, previewHeaders)
+                    failedMovieBoxUrls = failedMovieBoxUrls + failedUri
+                    if (switchToNextMovieBoxSource("MovieBox CDN returned HTTP 429; trying another available mirror.")) return
+                    if (retryKey == streamRetryKey && streamRetryCount < 2) {
+                        streamRetryCount += 1
+                        isRetryingStream = true
+                        playbackError = if (streamRetryCount == 1) "HTTP 429 — retrying briefly…" else "HTTP 429 — requesting a fresh MovieBox stream…"
+                        val retryNumber = streamRetryCount
+                        playbackRetryScope.launch {
+                            val backoffMs = if (retryNumber == 1) 900L else 1500L
+                            delay(backoffMs + kotlin.random.Random.nextLong(100L, 650L))
+                            if (retryNumber == 1) {
+                                exoPlayer.seekTo(failedPos)
+                                exoPlayer.prepare()
+                                exoPlayer.playWhenReady = true
+                            } else {
+                                viewModel.retryCurrentStream(failedPos, onStreamResolved = {
+                                    mediaRebuildTick += 1
+                                }, forceFresh = true)
+                            }
+                        }
+                        return
+                    }
+                    isRetryingStream = false
+                    playbackError = "HTTP 429 (rate limited). MovieBox returned a throttled CDN URL after fresh resolution. Retry later or open externally.\n" +
+                        MovieBoxPlaybackDiagnostics.snapshot(subject.id)
+                    return
+                }
                 val allowed = retryKey == streamRetryKey && streamRetryCount < 1
+                if (switchToNextMovieBoxSource("This MovieBox source failed.")) return
                 if (allowed) {
                     streamRetryCount += 1
                     isRetryingStream = true
                     playbackError = "Stream interrupted — refreshing…"
                     viewModel.retryCurrentStream(failedPos) {
-                        // Re-resolve succeeded: force the media LaunchedEffect to rebuild the
-                        // player source even if the fresh URL is identical to the expired one.
                         mediaRebuildTick += 1
                     }
                 } else {
@@ -5014,9 +5049,21 @@ PlayerControllerOverlay()
                                 playbackError = null
                                 viewModel.streamRefreshError = null
                                 val pos = exoPlayer.currentPosition.coerceAtLeast(0L)
-                                viewModel.retryCurrentStream(pos) { mediaRebuildTick += 1 }
+                                viewModel.retryCurrentStream(pos, onStreamResolved = { mediaRebuildTick += 1 }, forceFresh = isMovieBoxPlayback)
                             }) {
                                 Text("Retry", color = AccentPink, fontWeight = FontWeight.Bold)
+                            }
+                            TextButton(onClick = {
+                                val diagnostics = MovieBoxPlaybackDiagnostics.snapshot(subject.id) +
+                                    "\nstreamHost=" + runCatching { Uri.parse(streamUrl).host ?: "unknown" }.getOrDefault("unknown") +
+                                    "\nrequestHeaders=" + previewHeaders.map { (key, value) ->
+                                        if (key.equals("Cookie", true)) "$key=<redacted>" else "$key=$value"
+                                    }.joinToString("; ")
+                                val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                                clipboard.setPrimaryClip(android.content.ClipData.newPlainText("AniKuroi playback diagnostics", diagnostics))
+                                Toast.makeText(context, "Diagnostics copied", Toast.LENGTH_SHORT).show()
+                            }) {
+                                Text("Copy diagnostics", color = Color.White, fontWeight = FontWeight.Medium)
                             }
                             if (streamUrl.startsWith("http", ignoreCase = true)) {
                                 TextButton(onClick = {
