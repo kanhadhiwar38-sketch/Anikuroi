@@ -134,7 +134,8 @@ class MovieBoxTokenSigner(
         endpoint: String,
         queryParams: Map<String, String> = emptyMap(),
         bodyString: String = "",
-        targetRegion: String = ""
+        targetRegion: String = "",
+        bypassCache: Boolean = false
     ): String {
         val prefs = context.getSharedPreferences("moviebox_prefs", Context.MODE_PRIVATE)
         val spCode = prefs.getString("sp_code", "")?.takeIf { it.isNotEmpty() } ?: "404"
@@ -174,7 +175,7 @@ class MovieBoxTokenSigner(
 
         val cacheKey = "$method|$endpoint|${queryParams.entries.sortedBy { it.key }.joinToString("&") { "${it.key}=${it.value}" }}|$bodyString|$region|$spCode"
 
-        if (isCacheable) {
+        if (isCacheable && !bypassCache) {
             val now = System.currentTimeMillis()
             val cached = responseCache[cacheKey]
             if (cached != null && (now - cached.first) < 300000) {
@@ -455,7 +456,7 @@ class MovieBoxTokenSigner(
             }
         }
 
-        if (isCacheable && resBody.isNotEmpty() && !resBody.contains("Internal Server Error") && !resBody.contains("JWT token has expired")) {
+        if (isCacheable && !bypassCache && resBody.isNotEmpty() && !resBody.contains("Internal Server Error") && !resBody.contains("JWT token has expired")) {
             val now = System.currentTimeMillis()
             responseCache[cacheKey] = Pair(now, resBody)
             diskCachePrefs.edit()
