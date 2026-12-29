@@ -267,7 +267,8 @@ object MovieBoxWebContract {
         if (value == null || value == JSONObject.NULL) return false
         return when (value) {
             is Boolean -> value
-            is String -> value.isNotEmpty()
+            is Number -> value.toInt() != 0
+            is String -> value.trim().lowercase() !in setOf("", "false", "0", "none", "null", "off")
             else -> true
         }
     }
