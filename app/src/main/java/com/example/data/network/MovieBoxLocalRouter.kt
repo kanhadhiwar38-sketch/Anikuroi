@@ -1669,13 +1669,18 @@ class MovieBoxLocalRouter(private val context: Context) {
 
                         val rootDetailUrl = detailData?.get("detailUrl")?.toString() ?: ""
                         val webDetailUrl = if (finalSubjectId == subjectId && rootDetailUrl.isNotBlank()) rootDetailUrl else null
-                        val webPlay = tryResolveWebPlayback(
+                        // After a CDN 429, force-refresh through the official mobile/resource/TV/UGC
+                        // mirror chain first rather than selecting the same public-web CDN again.
+                        val webPlay = if (forceRefresh) {
+                            Log.i("LocalMovieBoxServer", "Forced MovieBox refresh: trying official and mirror candidates before web CDN")
+                            null
+                        } else tryResolveWebPlayback(
                             subjectId = finalSubjectId,
                             season = if (isMovie) 0 else (resSe?.toIntOrNull() ?: 1),
                             episode = if (isMovie) 0 else (resEp?.toIntOrNull() ?: 1),
                             detailUrl = webDetailUrl,
                             expectedSubjectType = if (isMovie) 1 else 2,
-                            forceFresh = forceRefresh
+                            forceFresh = false
                         )
 
                         var data: Map<String, Any?> = emptyMap()
@@ -1695,7 +1700,7 @@ class MovieBoxLocalRouter(private val context: Context) {
                                     "resolutions" to (if (ws.resolution > 0) ws.resolution.toString() else ""),
                                     "resolution" to ws.resolution,
                                     "size" to ws.size,
-                                    "signCookie" to MovieBoxWebContract.MEDIA_COOKIE,
+                                    "signCookie" to ws.cookie.ifBlank { MovieBoxWebContract.MEDIA_COOKIE },
                                     "id" to ws.id,
                                     "streamId" to ws.id
                                 )
@@ -3919,7 +3924,7 @@ class MovieBoxLocalRouter(private val context: Context) {
 
     private fun webSearchDetailPath(subjectId: String, title: String, expectedSubjectType: Int, forceFresh: Boolean = false): String? {
         for (keyword in MovieBoxWebContract.searchKeywords(title)) {
-            val body = MovieBoxWebContract.buildSearchBody(keyword, expectedSubjectType)
+            val body = MovieBoxWebContract.buildSearchBody(keyword)
             val json = webGetJson(MovieBoxWebContract.buildSearchPath(), detailPath = null, postBody = body, forceFresh = forceFresh) ?: continue
             val path = MovieBoxWebContract.detailPathForSubject(json, subjectId, title, expectedSubjectType)
             if (path != null) {
