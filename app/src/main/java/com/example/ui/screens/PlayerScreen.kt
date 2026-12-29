@@ -667,6 +667,10 @@ fun PlayerScreen(viewModel: MovieViewModel) {
     fun switchToNextMovieBoxSource(reason: String): Boolean {
         if (!isMovieBoxPlayback) return false
         val currentUrl = viewModel.selectedStream?.url.orEmpty()
+        val failedHosts = failedMovieBoxUrls.mapNotNull { url ->
+            runCatching { Uri.parse(url).host?.lowercase() }.getOrNull()
+        }.toSet()
+        val currentHost = runCatching { Uri.parse(currentUrl).host?.lowercase() }.getOrNull()
         val next = viewModel.playInfo?.streamList.orEmpty()
             .filter { candidate ->
                 candidate.url.isNotBlank() && candidate.url != currentUrl &&
@@ -675,7 +679,21 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                     (candidate.url.startsWith("https://", true) || candidate.url.startsWith("http://", true))
             }
             .distinctBy { it.url }
-            .sortedByDescending { candidate -> candidate.quality.filter { it.isDigit() }.toIntOrNull() ?: 0 }
+            // Prefer a different, not-yet-failed CDN host before trying another URL
+            // on the throttled host. Same-host alternatives remain a last resort.
+            .sortedWith(
+                compareBy<StreamItem> { candidate ->
+                    val host = runCatching { Uri.parse(candidate.url).host?.lowercase() }.getOrNull()
+                    when {
+                        host.isNullOrBlank() -> 3
+                        host !in failedHosts && host != currentHost -> 0
+                        host != currentHost -> 1
+                        else -> 2
+                    }
+                }.thenByDescending { candidate ->
+                    candidate.quality.filter { it.isDigit() }.toIntOrNull() ?: 0
+                }
+            )
             .firstOrNull()
         if (next == null) return false
         failedMovieBoxUrls = failedMovieBoxUrls + currentUrl
