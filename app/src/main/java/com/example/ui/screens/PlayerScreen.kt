@@ -1273,7 +1273,12 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                     }
                 } else {
                     isRetryingStream = false
-                    playbackError = "Playback failed. Please select another quality or episode."
+                    playbackError = if (isMovieBoxPlayback && !isEpisodeContent) {
+                        "MovieBox movie stream failed (" + error.errorCodeName + "). Retry or open the source externally.\n" +
+                            MovieBoxPlaybackDiagnostics.snapshot(subject.id)
+                    } else {
+                        "Playback failed. Please select another quality or episode."
+                    }
                 }
             }
 
@@ -1292,7 +1297,12 @@ fun PlayerScreen(viewModel: MovieViewModel) {
         if (isMovieBoxPlayback && !viewModel.isPlaybackLoading &&
             selectedStream == null && playInfo.streamList.isEmpty()
         ) {
-            playbackError = "No playable MovieBox stream was found. Retry or try another available source."
+            playbackError = if (!isEpisodeContent) {
+                "MovieBox returned no playable movie stream. Check the movie type/source response, then Retry.\n" +
+                    MovieBoxPlaybackDiagnostics.snapshot(subject.id)
+            } else {
+                "No playable MovieBox stream was found. Retry or try another available source."
+            }
         }
     }
 
