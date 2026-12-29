@@ -1199,7 +1199,7 @@ class MovieBoxLocalRouter(private val context: Context) {
                     val subjectId = path.substringAfter("/detail/").substringBefore("?").substringBefore("/")
 
                     try {
-                        val rawResponse = makeOfficialRequest("GET", "/wefeed-mobile-bff/subject-api/get", mapOf("subjectId" to subjectId), bypassCache = forceRefresh)
+                        val rawResponse = makeOfficialRequest("GET", "/wefeed-mobile-bff/subject-api/get", mapOf("subjectId" to subjectId))
 
                         val responseMap = parseJsonToMap(rawResponse)
 
@@ -1545,7 +1545,7 @@ class MovieBoxLocalRouter(private val context: Context) {
                         var detailData: Map<String, Any?>? = null
 
                         try {
-                            val detailResponseRaw = makeOfficialRequest("GET", "/wefeed-mobile-bff/subject-api/get", mapOf("subjectId" to subjectId))
+                            val detailResponseRaw = makeOfficialRequest("GET", "/wefeed-mobile-bff/subject-api/get", mapOf("subjectId" to subjectId), bypassCache = forceRefresh)
 
                             val detailResponse = parseJsonToMap(detailResponseRaw)
                             MovieBoxPlaybackDiagnostics.recordDetailStatus("API code=${detailResponse["code"]?: "missing"}; message=${detailResponse["msg"]?:detailResponse["message"]?:"none"}")
