@@ -307,7 +307,7 @@ fun PlayerScreen(viewModel: MovieViewModel) {
         )
     }
 
-    val previewHeaders = remember(rawUrl, selectedCookie, viewModel.isAniFam) {
+    val previewHeaders = remember(rawUrl, selectedCookie, viewModel.isAniFam, viewModel.isCastle, viewModel.isMxPlayer, subject.id) {
         val map = mutableMapOf<String, String>()
         map["User-Agent"] = if (viewModel.isAniFam) "okhttp/4.12.0" else "MovieBoxPro/16.2.1 (Android 14; com.community.mbox.in)"
         val isMovieBoxHeaders = !viewModel.isCastle && !viewModel.isAniFam && !viewModel.isMxPlayer &&
@@ -639,10 +639,10 @@ fun PlayerScreen(viewModel: MovieViewModel) {
     LaunchedEffect(viewModel.currentEpisode?.episodeId, streamUrl) {
         streamRetryKey = viewModel.currentEpisode?.episodeId ?: streamUrl
         streamRetryCount = 0
-        failedMovieBoxUrls = emptySet()
         playbackError = null
     }
     LaunchedEffect(viewModel.currentEpisode?.episodeId, subject.id) {
+        failedMovieBoxUrls = emptySet()
         movieBox429SameUrlRetryDone = false
         movieBox429RefreshAttempted = false
     }
