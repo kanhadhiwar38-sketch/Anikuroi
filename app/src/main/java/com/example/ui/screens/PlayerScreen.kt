@@ -1279,7 +1279,7 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                 if (http429 != null && isMovieBoxPlayback) {
                     val failedUri = http429.dataSpec.uri.toString()
                     MovieBoxPlaybackDiagnostics.recordHttp429(failedUri, http429.headerFields.orEmpty(), previewHeaders)
-                    failedMovieBoxUrls = failedMovieBoxUrls + failedUri
+                    failedMovieBoxUrls = failedMovieBoxUrls + failedUri + streamUrl
                     if (switchToNextMovieBoxSource("MovieBox CDN returned HTTP 429; trying another available mirror.")) return
                     if (retryKey == streamRetryKey && !movieBox429SameUrlRetryDone) {
                         movieBox429SameUrlRetryDone = true
