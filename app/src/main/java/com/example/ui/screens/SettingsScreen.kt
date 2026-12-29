@@ -28,6 +28,9 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import kotlinx.coroutines.launch
 import androidx.compose.ui.window.DialogProperties
+import coil.compose.AsyncImage
+import com.example.R
+import com.example.ui.components.safePainterResource
 import com.example.ui.theme.*
 import com.example.ui.viewmodel.MovieViewModel
 import android.widget.Toast
@@ -1665,6 +1668,7 @@ fun SettingsScreen(
                 Spacer(modifier = Modifier.height(80.dp))
         }
     }
+}
 
 @Composable
 fun WatchTogetherHubDialog(
