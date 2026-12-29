@@ -386,7 +386,7 @@ object MovieBoxWebPlaybackClient {
    }
   }catch(e:Exception){MovieBoxPlaybackDiagnostics.recordUpstreamError("web guest bootstrap ${e.javaClass.simpleName}: ${e.message}");null}
  }
- fun resolve(subjectId:String,title:String,detailUrl:String?,season:Int,episode:Int,forceFresh:Boolean=false):com.example.data.model.PlayInfo?{
+ fun resolve(subjectId:String,title:String,detailUrl:String?,season:Int,episode:Int,forceFresh:Boolean=false,expectedSubjectType:Int=0):com.example.data.model.PlayInfo?{
   val safeId=subjectId.trim();if(safeId.isEmpty())return null
   fun request(path:String,method:String="GET",body:String?=null,detailPath:String?=null):JSONObject?{
    var bearer=guestBearer(forceFresh)
@@ -416,8 +416,8 @@ object MovieBoxWebPlaybackClient {
   var detailPath=if(forceFresh) null else MovieBoxWebContract.detailPathFromDetailUrl(detailUrl)
   if(detailPath!=null)MovieBoxPlaybackDiagnostics.recordSearchMatch("detailUrl supplied")
   if(detailPath==null)for(keyword in MovieBoxWebContract.searchKeywords(title)){
-   val search=request(MovieBoxWebContract.buildSearchPath(),"POST",MovieBoxWebContract.buildSearchBody(keyword))?:continue
-   detailPath=MovieBoxWebContract.detailPathForSubject(search,safeId,title);if(detailPath!=null)break
+   val search=request(MovieBoxWebContract.buildSearchPath(),"POST",MovieBoxWebContract.buildSearchBody(keyword,expectedSubjectType))?:continue
+   detailPath=MovieBoxWebContract.detailPathForSubject(search,safeId,title,expectedSubjectType);if(detailPath!=null)break
   }
   val resolved=detailPath?:run{MovieBoxPlaybackDiagnostics.recordSearchMatch("no detailPath found for subject/title");return null}
   val playJson=request(MovieBoxWebContract.buildPlayPath(safeId,season,episode,resolved),detailPath=resolved)?:return null
