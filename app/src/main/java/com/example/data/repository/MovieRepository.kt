@@ -11,6 +11,7 @@ import com.example.data.network.GetListRequest
 import com.example.data.network.MovieBoxApi
 import com.example.data.network.MovieBoxWebPlaybackClient
 import com.example.data.network.MovieBoxWebContract
+import com.example.data.network.MovieBoxPlaybackDiagnostics
 import com.example.data.network.MxPlayerNetworkClient
 import com.example.data.preferences.PreferencesManager
 import kotlinx.coroutines.Dispatchers
