@@ -248,7 +248,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
                 val request = Request.Builder()
                     .url(downloadUrl)
-                    .header("User-Agent", "AnyFilmApp")
+                    .header("User-Agent", "AniKuroiApp")
                     .build()
 
                 val response = client.newCall(request).execute()
