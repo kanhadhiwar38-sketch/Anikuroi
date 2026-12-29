@@ -8,6 +8,20 @@ import java.security.MessageDigest
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
 
+object MovieBoxPlaybackDiagnostics {
+ @Volatile private var detailStatus="not requested"
+ @Volatile private var searchMatch="not attempted"
+ @Volatile private var streamCounts="not parsed"
+ @Volatile private var lastUpstreamError="none"
+ @Volatile private var lastPlayerError="none"
+ fun recordDetailStatus(value:String){detailStatus=value.take(240)}
+ fun recordSearchMatch(value:String){searchMatch=value.take(240)}
+ fun recordStreamCounts(total:Int,rejected:Int,accepted:Int){streamCounts="data.streams=$total accepted=$accepted rejected=$rejected"}
+ fun recordUpstreamError(value:String){lastUpstreamError=value.take(400)}
+ fun recordPlayerError(value:String){lastPlayerError=value.take(400)}
+ fun snapshot(subjectId:String):String="subject=$subjectId; detail=$detailStatus; webSearch=$searchMatch; $streamCounts; lastUpstreamError=$lastUpstreamError; lastExoPlayerError=$lastPlayerError"
+}
+
 /**
  * MovieBox public web playback contract, ported from the working AnyFilm_Fix implementation
  * (`core/src/moviebox.rs`).
@@ -111,21 +125,39 @@ object MovieBoxWebContract {
         return listOf(clean, withoutTags).filter { it.isNotEmpty() }.distinct().take(3)
     }
 
-    /** Finds the web detail path whose `subjectId` matches exactly. */
-    fun detailPathForSubject(searchResponse: JSONObject, subjectId: String): String? {
-        val target = subjectId.trim()
-        if (target.isEmpty()) return null
-        val data = searchResponse.optJSONObject("data")
-        val items = data?.optJSONArray("items") ?: data?.optJSONArray("list") ?: return null
-        for (index in 0 until items.length()) {
-            val item = items.optJSONObject(index) ?: continue
-            val id = textId(item.opt("subjectId")).ifEmpty { textId(item.opt("id")) }
-            if (id != target) continue
-            val detail = item.str("detailPath") ?: item.str("detailUrl")
-            val path = detailPathFromDetailUrl(detail)
-            if (path != null) return path
+    /** Exact ID first, then conservative normalized-title matching for CAM/Hindi/dub variants. */
+    fun detailPathForSubject(searchResponse:JSONObject,subjectId:String,targetTitle:String?=null):String? {
+        val target=subjectId.trim()
+        if(target.isEmpty())return null
+        val data=searchResponse.optJSONObject("data")
+        val items=data?.optJSONArray("items")?:data?.optJSONArray("list")?:return null
+        val wanted=normalizedTitleTokens(targetTitle.orEmpty())
+        var fallback:Pair<Double,String>?=null
+        for(index in 0 until items.length()){
+            val item=items.optJSONObject(index)?:continue
+            val id=textId(item.opt("subjectId")).ifEmpty{textId(item.opt("id"))}
+            val detail=item.str("detailPath")?:item.str("detailUrl")
+            val path=detailPathFromDetailUrl(detail)?:continue
+            if(id==target){MovieBoxPlaybackDiagnostics.recordSearchMatch("exact subjectId match");return path}
+            val candidateTitle=item.str("title")?:item.str("name")?:item.str("subjectName")?:""
+            val candidate=normalizedTitleTokens(candidateTitle)
+            if(wanted.isNotEmpty()&&candidate.isNotEmpty()){
+                val score=wanted.intersect(candidate).size.toDouble()/maxOf(wanted.size,candidate.size).toDouble()
+                val single=wanted.size==1&&candidate.contains(wanted.first())
+                if((score>=0.60||single)&&(fallback==null||score>fallback!!.first))fallback=score to path
+            }
         }
+        val match=fallback
+        if(match!=null){MovieBoxPlaybackDiagnostics.recordSearchMatch("normalized title match; subjectId variant; score=${match.first}");return match.second}
+        MovieBoxPlaybackDiagnostics.recordSearchMatch("no exact subjectId or safe title match")
         return null
+    }
+    private fun normalizedTitleTokens(raw:String):Set<String>{
+        val clean=raw.lowercase()
+            .replace(Regex("""\[[^]]*]|\([^)]*\)""")," ")
+            .replace(Regex("""\b(cam|hdcam|hindi|english|dual audio|dubbed|dub|subbed|sub|uncut|proper|webrip|web-dl|hdrip|480p|720p|1080p|2160p)\b""")," ")
+            .replace(Regex("""[^a-z0-9]+""")," ").trim()
+        return clean.split(Regex("""\s+""")).filter{it.length>=2}.toSet()
     }
 
     private fun encode(value: String): String = URLEncoder.encode(value, "UTF-8")
@@ -144,21 +176,19 @@ object MovieBoxWebContract {
         if (flagTrue(data, "limited") || flagTrue(data, "vipLocked")) {
             return MovieBoxWebPlay(emptyList(), emptyList(), restricted = true)
         }
-        val array = data.optJSONArray("streams") ?: return MovieBoxWebPlay(emptyList(), emptyList())
-        val streams = mutableListOf<MovieBoxWebStream>()
-        for (index in 0 until array.length()) {
-            val stream = array.optJSONObject(index) ?: continue
-            if (flagTrue(stream, "vipLocked") || hasDrm(stream.opt("drm"))) continue
-            val codec = stream.str("codecName")?.trim()?.lowercase().orEmpty()
-            if (codec.isNotEmpty() && codec !in setOf("h264", "avc", "h265", "hevc")) continue
-            if (episodeMismatch(stream, season, episode)) continue
-            val rawUrl = stream.str("url")
-                ?: stream.str("playUrl")
-                ?: stream.str("src")
-                ?: continue
-            val url = rawUrl.trim()
-            if (!isHttpsUrl(url) || isPlaceholderUrl(url)) continue
-            if (streams.any { it.url == url }) continue
+        val array=data.optJSONArray("streams")?:run{MovieBoxPlaybackDiagnostics.recordStreamCounts(0,0,0);return MovieBoxWebPlay(emptyList(),emptyList())}
+        val streams=mutableListOf<MovieBoxWebStream>()
+        var rejected=0
+        for(index in 0 until array.length()){
+            val stream=array.optJSONObject(index)
+            if(stream==null){rejected++;continue}
+            if(flagTrue(stream,"vipLocked")||hasDrm(stream.opt("drm"))){rejected++;continue}
+            if(episodeMismatch(stream,season,episode)){rejected++;continue}
+            val rawUrl=stream.str("url")?:stream.str("playUrl")?:stream.str("src")?:stream.str("downloadUrl")
+            if(rawUrl.isNullOrBlank()){rejected++;continue}
+            val url=rawUrl.trim()
+            if(!isHttpsUrl(url)||isPlaceholderUrl(url)){rejected++;continue}
+            if(streams.any{it.url==url}){rejected++;continue}
             val resolution = resolutionOf(stream)
             val label = resolution?.let { "${it}p" }
                 ?: stream.str("quality")?.trim()?.takeIf { it.isNotEmpty() }
@@ -182,7 +212,8 @@ object MovieBoxWebContract {
                     .thenByDescending { it.size.toLongOrNull() ?: 0L }
             )
             .take(8)
-        return MovieBoxWebPlay(ordered, emptyList())
+        MovieBoxPlaybackDiagnostics.recordStreamCounts(array.length(),rejected,ordered.size)
+        return MovieBoxWebPlay(ordered,emptyList(),candidateCount=array.length(),rejectedCount=rejected)
     }
 
     fun parseCaptions(root: JSONObject): List<MovieBoxWebCaption> {
@@ -298,99 +329,78 @@ data class MovieBoxWebStream(
 data class MovieBoxWebCaption(val lan: String, val lanName: String, val url: String)
 
 data class MovieBoxWebPlay(
-    val streams: List<MovieBoxWebStream>,
-    val captions: List<MovieBoxWebCaption>,
-    val restricted: Boolean = false,
+    val streams:List<MovieBoxWebStream>,
+    val captions:List<MovieBoxWebCaption>,
+    val restricted:Boolean=false,
+    val candidateCount:Int=0,
+    val rejectedCount:Int=0,
 )
 
 
-// Network adapter for the public web playback contract. The parser above remains pure/testable;
-// this adapter resolves a detail path, requests the selected episode, and returns only real URLs.
+// Public web resolver with guest-token bootstrap and one refresh retry.
 object MovieBoxWebPlaybackClient {
-    private val client: okhttp3.OkHttpClient by lazy {
-        okhttp3.OkHttpClient.Builder()
-            .connectTimeout(8, java.util.concurrent.TimeUnit.SECONDS)
-            .readTimeout(12, java.util.concurrent.TimeUnit.SECONDS)
-            .writeTimeout(8, java.util.concurrent.TimeUnit.SECONDS)
-            .followRedirects(true)
-            .followSslRedirects(true)
-            .retryOnConnectionFailure(true)
-            .build()
-    }
-
-    fun resolve(
-        subjectId: String,
-        title: String,
-        detailUrl: String?,
-        season: Int,
-        episode: Int
-    ): com.example.data.model.PlayInfo? {
-        val safeId = subjectId.trim()
-        if (safeId.isEmpty()) return null
-
-        fun request(path: String, method: String = "GET", body: String? = null): JSONObject? {
-            return try {
-                val builder = okhttp3.Request.Builder()
-                    .url(MovieBoxWebContract.WEB_API + path)
-                    .header("User-Agent", MovieBoxWebContract.USER_AGENT)
-                    .header("Referer", "${MovieBoxWebContract.ORIGIN}/")
-                    .header("Origin", MovieBoxWebContract.ORIGIN)
-                    .header("X-Client-Token", MovieBoxWebContract.webClientToken())
-                    .header("Accept", "application/json, text/plain, */*")
-                if (method == "POST") {
-                    val requestBody = (body ?: "{}").toRequestBody(
-                        "application/json; charset=utf-8".toMediaType()
-                    )
-                    builder.post(requestBody)
-                    builder.header("Content-Type", "application/json")
-                }
-                client.newCall(builder.build()).execute().use { response ->
-                    if (!response.isSuccessful) return null
-                    val text = response.body?.string().orEmpty()
-                    if (text.isBlank() || text.length > 4 * 1024 * 1024) return null
-                    JSONObject(text)
-                }
-            } catch (_: Exception) {
-                null
-            }
-        }
-
-        var detailPath = MovieBoxWebContract.detailPathFromDetailUrl(detailUrl)
-        if (detailPath == null) {
-            for (keyword in MovieBoxWebContract.searchKeywords(title)) {
-                val search = request(
-                    MovieBoxWebContract.buildSearchPath(),
-                    method = "POST",
-                    body = MovieBoxWebContract.buildSearchBody(keyword)
-                ) ?: continue
-                detailPath = MovieBoxWebContract.detailPathForSubject(search, safeId)
-                if (detailPath != null) break
-            }
-        }
-        val resolvedPath = detailPath ?: return null
-        val playJson = request(
-            MovieBoxWebContract.buildPlayPath(safeId, season, episode, resolvedPath)
-        ) ?: return null
-        val parsed = MovieBoxWebContract.parsePlay(playJson, season, episode)
-        if (parsed.streams.isEmpty()) return null
-
-        val streams = parsed.streams.map { stream ->
-            com.example.data.model.StreamItem(
-                quality = stream.quality,
-                url = stream.url,
-                size = stream.size,
-                cookie = MovieBoxWebContract.MEDIA_COOKIE
-            )
-        }
-        val captions = MovieBoxWebContract.parseCaptions(playJson).map { caption ->
-            com.example.data.model.SubtitleItem(
-                language = caption.lanName,
-                url = caption.url
-            )
-        }
-        return com.example.data.model.PlayInfo(
-            streamList = streams,
-            subTitleList = captions
-        )
-    }
+ @Volatile private var bearerToken:String?=null
+ @Volatile private var bearerExpiresAt=0L
+ private val client:okhttp3.OkHttpClient by lazy{okhttp3.OkHttpClient.Builder().connectTimeout(8,java.util.concurrent.TimeUnit.SECONDS).readTimeout(12,java.util.concurrent.TimeUnit.SECONDS).writeTimeout(8,java.util.concurrent.TimeUnit.SECONDS).followRedirects(true).followSslRedirects(true).retryOnConnectionFailure(true).build()}
+ private fun guestBearer(force:Boolean=false):String?{
+  if(!force)bearerToken?.takeIf{System.currentTimeMillis()<bearerExpiresAt}?.let{return it}
+  return try{
+   val req=okhttp3.Request.Builder().url(MovieBoxWebContract.WEB_API+"/wefeed-h5api-bff/home")
+    .header("Accept","application/json").header("Content-Type","application/json")
+    .header("X-Client-Info","{\\"timezone\\":\\"Asia/Kolkata\\"}").header("X-Request-Lang","en").header("x-site-domain","")
+    .header("Referer",MovieBoxWebContract.ORIGIN+"/").header("Origin",MovieBoxWebContract.ORIGIN)
+    .header("User-Agent",MovieBoxWebContract.USER_AGENT).header("X-Client-Token",MovieBoxWebContract.webClientToken()).get().build()
+   client.newCall(req).execute().use{res->
+    if(!res.isSuccessful){MovieBoxPlaybackDiagnostics.recordUpstreamError("web guest bootstrap HTTP ${res.code}");return null}
+    val token=try{JSONObject(res.header("x-user").orEmpty()).optString("token")}catch(_:Exception){""}
+    if(token.isBlank()){MovieBoxPlaybackDiagnostics.recordUpstreamError("web guest bootstrap missing x-user token");return null}
+    bearerToken=token;bearerExpiresAt=System.currentTimeMillis()+25*60*1000L;token
+   }
+  }catch(e:Exception){MovieBoxPlaybackDiagnostics.recordUpstreamError("web guest bootstrap ${e.javaClass.simpleName}: ${e.message}");null}
+ }
+ fun resolve(subjectId:String,title:String,detailUrl:String?,season:Int,episode:Int):com.example.data.model.PlayInfo?{
+  val safeId=subjectId.trim();if(safeId.isEmpty())return null
+  fun request(path:String,method:String="GET",body:String?=null,detailPath:String?=null):JSONObject?{
+   var bearer=guestBearer()
+   for(attempt in 0..1){
+    try{
+     val b=okhttp3.Request.Builder().url(MovieBoxWebContract.WEB_API+path)
+      .header("User-Agent",MovieBoxWebContract.USER_AGENT)
+      .header("Referer",if(detailPath.isNullOrBlank())MovieBoxWebContract.ORIGIN+"/" else MovieBoxWebContract.ORIGIN+"/detail/$detailPath")
+      .header("Origin",MovieBoxWebContract.ORIGIN).header("X-Client-Token",MovieBoxWebContract.webClientToken())
+      .header("Accept","application/json, text/plain, */*")
+     if(!bearer.isNullOrBlank())b.header("Authorization","Bearer $bearer")
+     if(method=="POST"){b.post((body?:"{}").toRequestBody("application/json; charset=utf-8".toMediaType()));b.header("Content-Type","application/json")}
+     client.newCall(b.build()).execute().use{res->
+      val text=res.body?.string().orEmpty()
+      val expired=res.code==401||text.contains("JWT token has expired",true)||text.contains("\\"code\\":401")||text.contains("\\"code\\": 401")
+      if(expired&&attempt==0){bearer=guestBearer(true);if(bearer.isNullOrBlank()){MovieBoxPlaybackDiagnostics.recordUpstreamError("web API HTTP ${res.code}; token refresh failed");return null}}
+      else{
+       if(!res.isSuccessful){MovieBoxPlaybackDiagnostics.recordUpstreamError("web API HTTP ${res.code} for ${path.substringBefore('?')}");return null}
+       if(text.isBlank()||text.length>4*1024*1024){MovieBoxPlaybackDiagnostics.recordUpstreamError("web API empty/oversized body for ${path.substringBefore('?')}");return null}
+       return JSONObject(text)
+      }
+     }
+    }catch(e:Exception){MovieBoxPlaybackDiagnostics.recordUpstreamError("web API ${path.substringBefore('?')}: ${e.javaClass.simpleName}: ${e.message}");return null}
+   }
+   return null
+  }
+  var detailPath=MovieBoxWebContract.detailPathFromDetailUrl(detailUrl)
+  if(detailPath!=null)MovieBoxPlaybackDiagnostics.recordSearchMatch("detailUrl supplied")
+  if(detailPath==null)for(keyword in MovieBoxWebContract.searchKeywords(title)){
+   val search=request(MovieBoxWebContract.buildSearchPath(),"POST",MovieBoxWebContract.buildSearchBody(keyword))?:continue
+   detailPath=MovieBoxWebContract.detailPathForSubject(search,safeId,title);if(detailPath!=null)break
+  }
+  val resolved=detailPath?:run{MovieBoxPlaybackDiagnostics.recordSearchMatch("no detailPath found for subject/title");return null}
+  val playJson=request(MovieBoxWebContract.buildPlayPath(safeId,season,episode,resolved),detailPath=resolved)?:return null
+  val parsed=MovieBoxWebContract.parsePlay(playJson,season,episode)
+  if(parsed.streams.isEmpty()){
+   MovieBoxPlaybackDiagnostics.recordStreamCounts(parsed.candidateCount,parsed.rejectedCount,0)
+   MovieBoxPlaybackDiagnostics.recordUpstreamError("web play API code=${playJson.opt("code")?: "missing"} restricted=${parsed.restricted}; no accepted streams")
+   return null
+  }
+  val streams=parsed.streams.map{com.example.data.model.StreamItem(quality=it.quality,url=it.url,size=it.size,cookie=MovieBoxWebContract.MEDIA_COOKIE)}
+  val captions=MovieBoxWebContract.parseCaptions(playJson).map{com.example.data.model.SubtitleItem(language=it.lanName,url=it.url)}
+  return com.example.data.model.PlayInfo(streamList=streams,subTitleList=captions)
+ }
 }
