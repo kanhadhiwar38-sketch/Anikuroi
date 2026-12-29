@@ -3027,7 +3027,7 @@ if (!isFullscreen && !isInPip) {
                                 type = "text/plain"
                                 putExtra(
                                     Intent.EXTRA_TEXT,
-                                    "Watching ${subject.name} on AniKuroi\nDownload AniKuroi: https://anyfilm.pages.dev/"
+                                    "Watching ${subject.name} on AniKuroi\nDownload AniKuroi: https://github.com/Sagar96670/Anikuroi/releases/latest"
                                 )
                             }
                             context.startActivity(Intent.createChooser(send, "Share"))
