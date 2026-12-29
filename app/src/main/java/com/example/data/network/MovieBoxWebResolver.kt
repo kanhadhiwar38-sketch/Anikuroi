@@ -65,6 +65,15 @@ object MovieBoxWebContract {
         return DUMMY_MARKERS.any { lower.contains(it) }
     }
 
+    fun isPreviewOrPlaceholderUrl(url: String): Boolean {
+        val lower = url.trim().lowercase()
+        return isPlaceholderUrl(lower) ||
+            lower.contains("/preview/") ||
+            lower.contains("/low/") ||
+            lower.contains("preview=true") ||
+            lower.contains("is_preview=1")
+    }
+
     fun isHttpsUrl(raw: String?): Boolean {
         val text = raw?.trim().orEmpty()
         if (text.isEmpty() || text.length > 4096) return false
@@ -176,18 +185,24 @@ object MovieBoxWebContract {
         if (flagTrue(data, "limited") || flagTrue(data, "vipLocked")) {
             return MovieBoxWebPlay(emptyList(), emptyList(), restricted = true)
         }
-        val array=data.optJSONArray("streams")?:run{MovieBoxPlaybackDiagnostics.recordStreamCounts(0,0,0);return MovieBoxWebPlay(emptyList(),emptyList())}
+        val array=data.optJSONArray("streams") ?: data.optJSONArray("streamList")
+            ?: data.optJSONArray("resources") ?: data.optJSONArray("list")
+            ?: run { MovieBoxPlaybackDiagnostics.recordStreamCounts(0,0,0); return MovieBoxWebPlay(emptyList(),emptyList()) }
         val streams=mutableListOf<MovieBoxWebStream>()
         var rejected=0
         for(index in 0 until array.length()){
             val stream=array.optJSONObject(index)
             if(stream==null){rejected++;continue}
-            if(flagTrue(stream,"vipLocked")||hasDrm(stream.opt("drm"))){rejected++;continue}
+            if (flagTrue(stream,"vipLocked") || flagTrue(stream,"isVipLocked") ||
+                flagTrue(stream,"isLocked") || flagTrue(stream,"needVip") || flagTrue(stream,"vipOnly") ||
+                hasDrm(stream.opt("drm")) || hasDrm(stream.opt("drmType")) || flagTrue(stream,"drmProtected")) {
+                rejected++; continue
+            }
             if(episodeMismatch(stream,season,episode)){rejected++;continue}
             val rawUrl=stream.str("url")?:stream.str("playUrl")?:stream.str("src")?:stream.str("downloadUrl")
             if(rawUrl.isNullOrBlank()){rejected++;continue}
             val url=rawUrl.trim()
-            if(!isHttpsUrl(url)||isPlaceholderUrl(url)){rejected++;continue}
+            if(!isHttpsUrl(url)||isPreviewOrPlaceholderUrl(url)){rejected++;continue}
             if(streams.any{it.url==url}){rejected++;continue}
             val resolution = resolutionOf(stream)
             val label = resolution?.let { "${it}p" }
