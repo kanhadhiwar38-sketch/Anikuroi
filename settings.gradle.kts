@@ -7,8 +7,18 @@ pluginManagement {
         includeGroupByRegex("androidx.*")
       }
     }
+    // Resolve Kotlin's Compose compiler implementation directly from Maven Central.
+    // This avoids depending on a separate plugin-marker lookup in the Plugin Portal.
     mavenCentral()
     gradlePluginPortal()
+  }
+
+  resolutionStrategy {
+    eachPlugin {
+      if (requested.id.id == "org.jetbrains.kotlin.plugin.compose") {
+        useModule("org.jetbrains.kotlin:compose-compiler-gradle-plugin:${requested.version}")
+      }
+    }
   }
 }
 
