@@ -1562,7 +1562,11 @@ class MovieBoxLocalRouter(private val context: Context) {
                                 (detailData?.get("seasons") as? List<*>)?.isNotEmpty() == true
 
                             // Some MovieBox movie feeds return subjectType=0. Only explicit TV metadata routes as a series.
-                            isMovie = !typeSaysTv && !hasTvIndicators
+                            isMovie = if (detailData == null) {
+                                requestedSeason == 0 && requestedEpisode == 0
+                            } else {
+                                !typeSaysTv && !hasTvIndicators
+                            }
 
                             val detectors = detailData?.get("resourceDetectors") as? List<Map<String, Any?>> ?: emptyList()
 
