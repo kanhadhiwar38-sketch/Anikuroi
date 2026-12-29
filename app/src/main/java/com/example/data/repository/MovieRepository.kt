@@ -818,7 +818,8 @@ class MovieRepository(
         season: Int,
         episode: Int,
         quality: String = "1080p",
-        resourceId: String? = null
+        resourceId: String? = null,
+        forceFresh: Boolean = false
     ): PlayInfo = withContext(Dispatchers.IO) {
         if (isPikaShowSubject(subjectId)) {
             com.example.data.network.PikaShowNetworkClient.getPlayInfo(subjectId, season, episode, resourceId)
@@ -972,7 +973,7 @@ class MovieRepository(
             // Mobile play-info is tried first, but a timeout/HTTP error must not prevent
             // the independent web resolver from being attempted.
             val rawInfo = try {
-                api.playInfo(subjectId, season, episode, quality, resourceId)
+                api.playInfo(subjectId, season, episode, quality, resourceId, if (forceFresh) 1 else 0)
             } catch (e: Exception) {
                 MovieBoxPlaybackDiagnostics.recordUpstreamError("mobile play-info exception: ${e.javaClass.simpleName}: ${e.message}")
                 android.util.Log.w("MovieRepository", "MovieBox mobile play-info failed: ${e.message}")
@@ -999,7 +1000,8 @@ class MovieRepository(
                     title = cachedSubject?.name.orEmpty(),
                     detailUrl = cachedSubject?.deepLink,
                     season = season,
-                    episode = episode
+                    episode = episode,
+                    forceFresh = forceFresh
                 )
                 if (webInfo != null && webInfo.streamList.isNotEmpty()) {
                     webInfo.copy(subTitleList = deduplicateSubtitles(webInfo.subTitleList))
