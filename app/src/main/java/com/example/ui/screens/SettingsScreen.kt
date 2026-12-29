@@ -1,6 +1,5 @@
 package com.example.ui.screens
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
@@ -29,12 +28,9 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import kotlinx.coroutines.launch
 import androidx.compose.ui.window.DialogProperties
-import coil.compose.AsyncImage
-import com.example.R
 import com.example.ui.theme.*
 import com.example.ui.viewmodel.MovieViewModel
 import android.widget.Toast
-import com.example.ui.components.safePainterResource
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -58,8 +54,7 @@ fun SettingsScreen(
             .background(ObsidianDark)
             .padding(horizontal = 16.dp, vertical = 20.dp)
     ) {
-        if (true) {
-            Column(
+        Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState()),
@@ -1668,7 +1663,6 @@ fun SettingsScreen(
                 Spacer(modifier = Modifier.height(28.dp))
 
                 Spacer(modifier = Modifier.height(80.dp))
-            }
         }
     }
 
