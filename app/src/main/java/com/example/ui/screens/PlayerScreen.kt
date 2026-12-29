@@ -955,15 +955,13 @@ fun PlayerScreen(viewModel: MovieViewModel) {
             requestHeaders["User-Agent"]?.let { ua -> httpDataSourceFactory.setUserAgent(ua) }
             if (requestHeaders.isNotEmpty()) httpDataSourceFactory.setDefaultRequestProperties(requestHeaders)
 
-            // MovieBox signed CDN URLs can be throttled independently of their tokenless cache key.
-            // Never serve MovieBox media bytes from disk cache; other providers retain the existing LRU cache.
+            // Match the working upstream player: cache media bytes for all providers.
             val playbackDataSourceFactory: androidx.media3.datasource.DataSource.Factory =
-                if (isMovieBoxSource) httpDataSourceFactory else
-                    androidx.media3.datasource.cache.CacheDataSource.Factory()
-                        .setCache(VideoCacheManager.getCache(context))
-                        .setUpstreamDataSourceFactory(httpDataSourceFactory)
-                        .setCacheKeyFactory { VideoCacheManager.getCacheKey(it.uri) }
-                        .setFlags(androidx.media3.datasource.cache.CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+                androidx.media3.datasource.cache.CacheDataSource.Factory()
+                    .setCache(VideoCacheManager.getCache(context))
+                    .setUpstreamDataSourceFactory(httpDataSourceFactory)
+                    .setCacheKeyFactory { VideoCacheManager.getCacheKey(it.uri) }
+                    .setFlags(androidx.media3.datasource.cache.CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
 
             // RAM playlist interception remains available for providers that use it.
             val effectiveDataSourceFactory = androidx.media3.datasource.DataSource.Factory {
