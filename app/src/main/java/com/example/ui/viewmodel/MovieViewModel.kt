@@ -1669,7 +1669,7 @@ class MovieViewModel(application: Application) : AndroidViewModel(application) {
      * stream resumes at [resumePositionMs]. Does NOT auto-loop retries: PlayerScreen enforces
      * the once-per-source retry limit.
      */
-    fun retryCurrentStream(resumePositionMs: Long, onStreamResolved: (() -> Unit)? = null) {
+    fun retryCurrentStream(resumePositionMs: Long, onStreamResolved: (() -> Unit)? = null, forceFresh: Boolean = false) {
         val subject = selectedSubject ?: return
         val episode = currentEpisode
         android.util.Log.i("MovieViewModel", "retryCurrentStream: re-resolving stream at ${resumePositionMs}ms")
@@ -1681,11 +1681,12 @@ class MovieViewModel(application: Application) : AndroidViewModel(application) {
                         subject.id,
                         episode.seasonNumber,
                         episode.episodeNumber,
-                        resourceId = selectedResource?.resourceId
+                        resourceId = selectedResource?.resourceId,
+                        forceFresh = forceFresh
                     )
                 } else {
                     // Single movie / no current episode: same call shape as selectMovieDirect
-                    repository.getPlayInfo(subject.id, 0, 0, resourceId = selectedResource?.resourceId)
+                    repository.getPlayInfo(subject.id, 0, 0, resourceId = selectedResource?.resourceId, forceFresh = forceFresh)
                 }
 
                 applyMxPlayerAudioTracks(subject)
