@@ -163,6 +163,11 @@ class MovieBoxWebResolverTest {
             MovieBoxWebContract.detailPathForSubject(response, "111")
         )
         assertNull(MovieBoxWebContract.detailPathForSubject(response, "999"))
+        val typedResponse = JSONObject(
+            """{"code":0,"data":{"items":[{"subjectId":"movie-1","subjectType":1,"title":"Same Title","detailPath":"same-title-movie"},{"subjectId":"series-1","subjectType":2,"title":"Same Title","detailPath":"same-title-series"}]}}"""
+        )
+        assertEquals("same-title-movie", MovieBoxWebContract.detailPathForSubject(typedResponse, "movie-1", "Same Title", 1))
+        assertNull(MovieBoxWebContract.detailPathForSubject(typedResponse, "series-1", "Same Title", 1))
         assertNull(MovieBoxWebContract.detailPathForSubject(JSONObject("{\"code\":0}"), "111"))
     }
 
