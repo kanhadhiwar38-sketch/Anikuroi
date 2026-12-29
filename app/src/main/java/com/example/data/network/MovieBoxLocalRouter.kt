@@ -1547,7 +1547,7 @@ class MovieBoxLocalRouter(private val context: Context) {
                             val detailResponseRaw = makeOfficialRequest("GET", "/wefeed-mobile-bff/subject-api/get", mapOf("subjectId" to subjectId))
 
                             val detailResponse = parseJsonToMap(detailResponseRaw)
-
+                            MovieBoxPlaybackDiagnostics.recordDetailStatus("API code=${detailResponse["code"]?: "missing"}; message=${detailResponse["msg"]?:detailResponse["message"]?:"none"}")
                             detailData = detailResponse["data"] as? Map<String, Any?>
 
                             movieTitle = (detailData?.get("title") ?: detailData?.get("name") ?: detailData?.get("subjectName") ?: detailData?.get("title_en") ?: "").toString()
@@ -1671,7 +1671,7 @@ class MovieBoxLocalRouter(private val context: Context) {
 
                         var webCaptions: List<MovieBoxWebCaption> = emptyList()
 
-                        if (webPlay != null) {
+                        if (webPlay != null && webPlay.streams.isNotEmpty()) {
                             webCaptions = webPlay.captions
                             streams = webPlay.streams.map { ws ->
                                 mapOf<String, Any?>(
@@ -1687,7 +1687,10 @@ class MovieBoxLocalRouter(private val context: Context) {
                             }.toMutableList()
                             Log.i("LocalMovieBoxServer", "Web playback resolved for $finalSubjectId: ${streams.size} stream(s), restricted=${webPlay.restricted}")
                         } else {
-
+                        if (webPlay != null) {
+                            MovieBoxPlaybackDiagnostics.recordStreamCounts(webPlay.candidateCount,webPlay.rejectedCount,webPlay.streams.size)
+                            Log.w("LocalMovieBoxServer","Web playback returned empty streams for $finalSubjectId; continuing mobile/resource/preview/TV/UGC fallbacks")
+                        }
                         val rawResponse = makeOfficialRequest("GET", "/wefeed-mobile-bff/subject-api/play-info/v2", params)
 
                         val responseMap = parseJsonToMap(rawResponse)
@@ -3780,8 +3783,8 @@ class MovieBoxLocalRouter(private val context: Context) {
                 .get()
                 .build()
             webOkHttpClient.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) return null
-                val xUser = response.header("x-user") ?: return null
+                if (!response.isSuccessful) { MovieBoxPlaybackDiagnostics.recordUpstreamError("router web guest bootstrap HTTP ${response.code}"); return null }
+                val xUser = response.header("x-user") ?: run { MovieBoxPlaybackDiagnostics.recordUpstreamError("router web guest bootstrap missing x-user"); return null }
                 val token = try {
                     org.json.JSONObject(xUser).optString("token")
                 } catch (_: Exception) {
@@ -3836,7 +3839,7 @@ class MovieBoxLocalRouter(private val context: Context) {
                     if (unauthorized && attempt == 0) {
                         retryWithFreshToken = true
                     } else {
-                        if (!response.isSuccessful) return null
+                        if (!response.isSuccessful) { MovieBoxPlaybackDiagnostics.recordUpstreamError("router web API HTTP ${response.code} for ${pathWithQuery.substringBefore('?')}"); return null }
                         return try {
                             org.json.JSONObject(body)
                         } catch (_: Exception) {
@@ -3846,6 +3849,7 @@ class MovieBoxLocalRouter(private val context: Context) {
                 }
                 if (!retryWithFreshToken) return null
             } catch (e: Exception) {
+                MovieBoxPlaybackDiagnostics.recordUpstreamError("router web API ${pathWithQuery.substringBefore('?')}: ${e.javaClass.simpleName}: ${e.message}")
                 Log.w("LocalMovieBoxServer", "Web API request failed: ${e.message}")
                 return null
             }
@@ -3881,7 +3885,7 @@ class MovieBoxLocalRouter(private val context: Context) {
         for (keyword in MovieBoxWebContract.searchKeywords(title)) {
             val body = MovieBoxWebContract.buildSearchBody(keyword)
             val json = webGetJson(MovieBoxWebContract.buildSearchPath(), detailPath = null, postBody = body) ?: continue
-            val path = MovieBoxWebContract.detailPathForSubject(json, subjectId)
+            val path = MovieBoxWebContract.detailPathForSubject(json, subjectId, title)
             if (path != null) {
                 Log.i("LocalMovieBoxServer", "Web search resolved detail path for $subjectId")
                 return path
@@ -3903,6 +3907,7 @@ class MovieBoxLocalRouter(private val context: Context) {
             detailPath
         ) ?: return null
         val play = MovieBoxWebContract.parsePlay(playJson, season, episode)
+        MovieBoxPlaybackDiagnostics.recordStreamCounts(play.candidateCount,play.rejectedCount,play.streams.size)
         if (play.streams.isEmpty()) {
             Log.i("LocalMovieBoxServer", "Web playback has no full stream for $subjectId (restricted=${play.restricted})")
             return play
