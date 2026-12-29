@@ -879,7 +879,7 @@ fun AppUpdateDialog(
                             try {
                                 val intent = android.content.Intent(
                                     android.content.Intent.ACTION_VIEW,
-                                    android.net.Uri.parse("https://anyfilm.pages.dev/")
+                                    android.net.Uri.parse("https://github.com/Sagar96670/Anikuroi/releases/latest")
                                 ).apply { addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK) }
                                 updateSiteContext.startActivity(intent)
                             } catch (_: Exception) {}
