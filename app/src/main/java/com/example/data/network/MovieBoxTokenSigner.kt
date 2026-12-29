@@ -392,6 +392,9 @@ class MovieBoxTokenSigner(
             try {
                 val response = okHttpClient.newCall(builtRequest).execute()
                 lastResponseCode = response.code
+                if (!response.isSuccessful) {
+                    MovieBoxPlaybackDiagnostics.recordUpstreamError("official upstream HTTP ${response.code} endpoint=$endpoint host=$baseUrl")
+                }
                 val resBody = response.body?.string() ?: ""
 
                 // Dynamic Token Refresh via x-user response header
@@ -420,6 +423,7 @@ class MovieBoxTokenSigner(
                 }
                 Log.w("MovieBoxTokenSigner", "Host $baseUrl returned HTTP $lastResponseCode, failing over...")
             } catch (e: Exception) {
+                MovieBoxPlaybackDiagnostics.recordUpstreamError("official upstream ${endpoint} host=$baseUrl: ${e.javaClass.simpleName}: ${e.message}")
                 Log.w("MovieBoxTokenSigner", "Host $baseUrl failed (${e.message}), failing over...")
             }
         }
