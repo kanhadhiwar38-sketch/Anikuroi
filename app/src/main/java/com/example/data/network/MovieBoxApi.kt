@@ -200,8 +200,8 @@ class MovieBoxSignatureInterceptor(private val prefs: PreferencesManager) : Inte
                     .removeAllQueryParameters("host")
             } else if (fullPath.contains("wefeed-mobile-bff/subject-api/play-info") || fullPath.endsWith("play-info")) {
                 val subjectId = originalUrl.queryParameter("subjectId") ?: ""
-                val se = originalUrl.queryParameter("se") ?: "1"
-                val ep = originalUrl.queryParameter("ep") ?: "1"
+                val se = originalUrl.queryParameter("se") ?: "0"
+                val ep = originalUrl.queryParameter("ep") ?: "0"
                 val quality = originalUrl.queryParameter("quality") ?: "720p"
                 val resourceId = originalUrl.queryParameter("resourceId")
                 
