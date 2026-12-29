@@ -51,7 +51,8 @@ interface MovieBoxApi {
         @Query("se") season: Int,
         @Query("ep") episode: Int,
         @Query("quality") quality: String = "1080p",
-        @Query("resourceId") resourceId: String? = null
+        @Query("resourceId") resourceId: String? = null,
+        @Query("forceRefresh") forceRefresh: Int = 0
     ): PlayInfo
 
     @GET("wefeed-mobile-bff/subject-api/trending/v2")
@@ -210,6 +211,7 @@ class MovieBoxSignatureInterceptor(private val prefs: PreferencesManager) : Inte
                     .setQueryParameter("episode", ep)
                     .setQueryParameter("quality", quality)
                     .apply {
+                        if (originalUrl.queryParameter("forceRefresh") == "1") setQueryParameter("forceRefresh", "1")
                         if (resourceId != null) {
                             setQueryParameter("resource_id", resourceId)
                         }
