@@ -320,13 +320,30 @@ fun PlayerScreen(viewModel: MovieViewModel) {
             map["Referer"] = "https://zokoanime.video/"
             map["Origin"] = "https://zokoanime.video"
         }
-        if (selectedCookie.isNotEmpty()) {
-            if (selectedCookie.contains("=") && (selectedCookie.contains("Referer=") || selectedCookie.contains("Origin=") || selectedCookie.contains("User-Agent="))) {
-                selectedCookie.split(";").forEach { pair ->
-                    val parts = pair.split("=", limit = 2)
-                    if (parts.size == 2) map[parts[0].trim()] = parts[1].trim()
+        if (selectedCookie.isNotBlank()) {
+            val parts = selectedCookie.split(";").map { it.trim() }.filter { it.isNotEmpty() }
+            val cookiePairs = mutableListOf<String>()
+            var hasDirective = false
+            parts.forEach { part ->
+                val split = part.indexOf('=')
+                if (split > 0) {
+                    val key = part.substring(0, split).trim()
+                    val value = part.substring(split + 1).trim()
+                    when (key.lowercase()) {
+                        "referer" -> { map["Referer"] = value; hasDirective = true }
+                        "origin" -> { map["Origin"] = value; hasDirective = true }
+                        "user-agent" -> { map["User-Agent"] = value; hasDirective = true }
+                        "cookie" -> { map["Cookie"] = value; hasDirective = true }
+                        else -> cookiePairs += part
+                    }
+                } else {
+                    cookiePairs += part
                 }
-            } else {
+            }
+            // Keep real cookie pairs when the provider bundles them with header directives.
+            if (cookiePairs.isNotEmpty()) {
+                map["Cookie"] = cookiePairs.joinToString("; ")
+            } else if (!hasDirective) {
                 map["Cookie"] = selectedCookie
             }
         }
