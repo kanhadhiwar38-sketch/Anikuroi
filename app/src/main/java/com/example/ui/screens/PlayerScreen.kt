@@ -1240,6 +1240,9 @@ fun PlayerScreen(viewModel: MovieViewModel) {
     DisposableEffect(exoPlayer, streamRetryKey) {
         val listener = object : androidx.media3.common.Player.Listener {
             override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                if (isMovieBoxPlayback) MovieBoxPlaybackDiagnostics.recordPlayerError(
+                    "code=${error.errorCodeName}; message=${error.message?:"unknown"}; cause=${error.cause?.javaClass?.simpleName}: ${error.cause?.message}"
+                )
                 // Ignore errors for the dummy playlist transition item (placeholder media in
                 // the episode playlist — never a real failure of the active stream).
                 val failedUri = exoPlayer.currentMediaItem?.localConfiguration?.uri?.toString()
