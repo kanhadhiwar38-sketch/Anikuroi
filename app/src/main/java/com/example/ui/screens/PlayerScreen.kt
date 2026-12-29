@@ -309,7 +309,7 @@ fun PlayerScreen(viewModel: MovieViewModel) {
 
     val previewHeaders = remember(rawUrl, selectedCookie, viewModel.isAniFam, viewModel.isCastle, viewModel.isMxPlayer, subject.id) {
         val map = mutableMapOf<String, String>()
-        map["User-Agent"] = if (viewModel.isAniFam) "okhttp/4.12.0" else "MovieBoxPro/16.2.1 (Android 14; com.community.mbox.in)"
+        map["User-Agent"] = if (viewModel.isAniFam) "okhttp/4.12.0" else com.example.data.network.MovieBoxWebContract.MEDIA_UA
         val isMovieBoxHeaders = !viewModel.isCastle && !viewModel.isAniFam && !viewModel.isMxPlayer &&
             !subject.id.startsWith("pikashow_", ignoreCase = true)
         if (isMovieBoxHeaders) {
