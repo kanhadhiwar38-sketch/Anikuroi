@@ -107,6 +107,11 @@ class MovieBoxWebResolverTest {
         assertTrue(playPath.contains("detailPath=demo-show-AbC_9"))
         assertTrue(playPath.contains("streamSignType=1"))
 
+        val moviePath = MovieBoxWebContract.buildPlayPath("123", 0, 0, "demo-movie-AbC_9")
+        assertTrue(moviePath.contains("&se=0&ep=0&"))
+        val movieSearchBody = JSONObject(MovieBoxWebContract.buildSearchBody("Example Movie", 1))
+        assertEquals(1, movieSearchBody.getInt("subjectType"))
+
         val captionPath = MovieBoxWebContract.buildCaptionPath("123", "987654")
         assertEquals("/wefeed-h5api-bff/subject/caption?subjectId=123&id=987654", captionPath)
     }
