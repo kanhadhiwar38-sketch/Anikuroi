@@ -1199,7 +1199,7 @@ class MovieBoxLocalRouter(private val context: Context) {
                     val subjectId = path.substringAfter("/detail/").substringBefore("?").substringBefore("/")
 
                     try {
-                        val rawResponse = makeOfficialRequest("GET", "/wefeed-mobile-bff/subject-api/get", mapOf("subjectId" to subjectId))
+                        val rawResponse = makeOfficialRequest("GET", "/wefeed-mobile-bff/subject-api/get", mapOf("subjectId" to subjectId), bypassCache = forceRefresh)
 
                         val responseMap = parseJsonToMap(rawResponse)
 
@@ -1527,6 +1527,7 @@ class MovieBoxLocalRouter(private val context: Context) {
                     val quality = qParams["quality"] ?: "720p"
 
                     val resourceId = qParams["resource_id"]
+                    val forceRefresh = qParams["forceRefresh"] == "1"
 
                     try {
                         var isMovie = false
@@ -1673,7 +1674,8 @@ class MovieBoxLocalRouter(private val context: Context) {
                             season = if (isMovie) 0 else (resSe?.toIntOrNull() ?: 1),
                             episode = if (isMovie) 0 else (resEp?.toIntOrNull() ?: 1),
                             detailUrl = webDetailUrl,
-                            expectedSubjectType = if (isMovie) 1 else 2
+                            expectedSubjectType = if (isMovie) 1 else 2,
+                            forceFresh = forceRefresh
                         )
 
                         var data: Map<String, Any?> = emptyMap()
@@ -1704,7 +1706,7 @@ class MovieBoxLocalRouter(private val context: Context) {
                             MovieBoxPlaybackDiagnostics.recordStreamCounts(webPlay.candidateCount,webPlay.rejectedCount,webPlay.streams.size)
                             Log.w("LocalMovieBoxServer","Web playback returned empty streams for $finalSubjectId; continuing mobile/resource/preview/TV/UGC fallbacks")
                         }
-                        val rawResponse = makeOfficialRequest("GET", "/wefeed-mobile-bff/subject-api/play-info/v2", params)
+                        val rawResponse = makeOfficialRequest("GET", "/wefeed-mobile-bff/subject-api/play-info/v2", params, bypassCache = forceRefresh)
 
                         val responseMap = parseJsonToMap(rawResponse)
 
@@ -3829,8 +3831,8 @@ class MovieBoxLocalRouter(private val context: Context) {
         }
     }
 
-    private fun webGetJson(pathWithQuery: String, detailPath: String? = null, postBody: String? = null): org.json.JSONObject? {
-        var bearer = webBearer() ?: return null
+    private fun webGetJson(pathWithQuery: String, detailPath: String? = null, postBody: String? = null, forceFresh: Boolean = false): org.json.JSONObject? {
+        var bearer = webBearer(forceNew = forceFresh) ?: return null
         for (attempt in 0..1) {
             val referer = if (!detailPath.isNullOrEmpty()) {
                 "${MovieBoxWebContract.ORIGIN}/detail/$detailPath"
@@ -3886,14 +3888,15 @@ class MovieBoxLocalRouter(private val context: Context) {
         return null
     }
 
-    private fun movieBoxDetailPath(subjectId: String, fallbackDetailUrl: String?, expectedSubjectType: Int): String? {
-        webDetailPathCache[subjectId]?.let { return it }
+    private fun movieBoxDetailPath(subjectId: String, fallbackDetailUrl: String?, expectedSubjectType: Int, forceFresh: Boolean = false): String? {
+        if (!forceFresh) webDetailPathCache[subjectId]?.let { return it }
+        if (forceFresh) webDetailPathCache.remove(subjectId)
         var detailUrl = fallbackDetailUrl
         var title: String? = null
         var path = MovieBoxWebContract.detailPathFromDetailUrl(detailUrl)
         if (path == null) {
             try {
-                val raw = makeOfficialRequest("GET", "/wefeed-mobile-bff/subject-api/get", mapOf("subjectId" to subjectId))
+                val raw = makeOfficialRequest("GET", "/wefeed-mobile-bff/subject-api/get", mapOf("subjectId" to subjectId), bypassCache = forceFresh)
                 val data = parseJsonToMap(raw)["data"] as? Map<String, Any?>
                 val fetchedDetailUrl = data?.get("detailUrl")?.toString()
                 if (!fetchedDetailUrl.isNullOrBlank()) detailUrl = fetchedDetailUrl
@@ -3902,17 +3905,17 @@ class MovieBoxLocalRouter(private val context: Context) {
             } catch (_: Exception) {}
         }
         if (path == null && !title.isNullOrBlank()) {
-            path = webSearchDetailPath(subjectId, title, expectedSubjectType)
+            path = webSearchDetailPath(subjectId, title, expectedSubjectType, forceFresh)
         }
         if (path == null) return null
         webDetailPathCache[subjectId] = path
         return path
     }
 
-    private fun webSearchDetailPath(subjectId: String, title: String, expectedSubjectType: Int): String? {
+    private fun webSearchDetailPath(subjectId: String, title: String, expectedSubjectType: Int, forceFresh: Boolean = false): String? {
         for (keyword in MovieBoxWebContract.searchKeywords(title)) {
             val body = MovieBoxWebContract.buildSearchBody(keyword, expectedSubjectType)
-            val json = webGetJson(MovieBoxWebContract.buildSearchPath(), detailPath = null, postBody = body) ?: continue
+            val json = webGetJson(MovieBoxWebContract.buildSearchPath(), detailPath = null, postBody = body, forceFresh = forceFresh) ?: continue
             val path = MovieBoxWebContract.detailPathForSubject(json, subjectId, title, expectedSubjectType)
             if (path != null) {
                 Log.i("LocalMovieBoxServer", "Web search resolved detail path for $subjectId")
@@ -3927,13 +3930,15 @@ class MovieBoxLocalRouter(private val context: Context) {
         season: Int,
         episode: Int,
         detailUrl: String?,
-        expectedSubjectType: Int
+        expectedSubjectType: Int,
+        forceFresh: Boolean = false
     ): MovieBoxWebPlay? {
         if (subjectId.isBlank()) return null
-        val detailPath = movieBoxDetailPath(subjectId, detailUrl, expectedSubjectType) ?: return null
+        val detailPath = movieBoxDetailPath(subjectId, detailUrl, expectedSubjectType, forceFresh) ?: return null
         val playJson = webGetJson(
             MovieBoxWebContract.buildPlayPath(subjectId, season, episode, detailPath),
-            detailPath
+            detailPath,
+            forceFresh = forceFresh
         ) ?: return null
         val play = MovieBoxWebContract.parsePlay(playJson, season, episode)
         MovieBoxPlaybackDiagnostics.recordStreamCounts(play.candidateCount,play.rejectedCount,play.streams.size)
@@ -3957,8 +3962,9 @@ class MovieBoxLocalRouter(private val context: Context) {
         endpoint: String,
         queryParams: Map<String, String> = emptyMap(),
         bodyString: String = "",
-        targetRegion: String = ""
-    ): String = tokenSigner.makeOfficialRequest(method, endpoint, queryParams, bodyString, targetRegion)
+        targetRegion: String = "",
+        bypassCache: Boolean = false
+    ): String = tokenSigner.makeOfficialRequest(method, endpoint, queryParams, bodyString, targetRegion, bypassCache)
 
     private fun isTokenExpired(jwt: String?): Boolean = tokenSigner.isTokenExpired(jwt)
 
