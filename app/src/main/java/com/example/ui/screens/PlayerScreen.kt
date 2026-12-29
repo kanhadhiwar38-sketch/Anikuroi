@@ -913,33 +913,30 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                 .setReadTimeoutMs(if (isMovieBoxSource) 12000 else 18000)
                 .setAllowCrossProtocolRedirects(true)
 
-            val requestHeaders = mutableMapOf<String, String>()
-            if (isMovieBoxSource) {
-                requestHeaders["Referer"] = "${com.example.data.network.MovieBoxWebContract.ORIGIN}/"
-                requestHeaders["Origin"] = com.example.data.network.MovieBoxWebContract.ORIGIN
-            }
-            if (viewModel.isAniFam || streamUrl.contains("dramahot.top") || streamUrl.contains("zokoanime")) {
-                requestHeaders["Referer"] = "https://zokoanime.video/"
-                requestHeaders["Origin"] = "https://zokoanime.video"
-            }
-            if (selectedCookie.isNotEmpty()) {
-                if (selectedCookie.contains("=") && (selectedCookie.contains("Referer=") || selectedCookie.contains("Origin=") || selectedCookie.contains("User-Agent="))) {
-                    selectedCookie.split(";").forEach { pair ->
-                        val parts = pair.split("=", limit = 2)
-                        if (parts.size == 2) {
-                            requestHeaders[parts[0].trim()] = parts[1].trim()
+            val requestHeaders = if (isMovieBoxSource) {
+                // Use the same resolved header set that is exposed by Copy diagnostics.
+                previewHeaders.toMutableMap()
+            } else {
+                mutableMapOf<String, String>().apply {
+                    if (viewModel.isAniFam || streamUrl.contains("dramahot.top") || streamUrl.contains("zokoanime")) {
+                        put("Referer", "https://zokoanime.video/")
+                        put("Origin", "https://zokoanime.video")
+                    }
+                    if (selectedCookie.isNotEmpty()) {
+                        if (selectedCookie.contains("=") && (selectedCookie.contains("Referer=") || selectedCookie.contains("Origin=") || selectedCookie.contains("User-Agent="))) {
+                            selectedCookie.split(";").forEach { pair ->
+                                val parts = pair.split("=", limit = 2)
+                                if (parts.size == 2) put(parts[0].trim(), parts[1].trim())
+                            }
+                            get("User-Agent")?.let { ua -> httpDataSourceFactory.setUserAgent(ua) }
+                        } else {
+                            put("Cookie", selectedCookie)
                         }
                     }
-                    requestHeaders["User-Agent"]?.let { ua ->
-                        httpDataSourceFactory.setUserAgent(ua)
-                    }
-                } else {
-                    requestHeaders["Cookie"] = selectedCookie
                 }
             }
-            if (requestHeaders.isNotEmpty()) {
-                httpDataSourceFactory.setDefaultRequestProperties(requestHeaders)
-            }
+            requestHeaders["User-Agent"]?.let { ua -> httpDataSourceFactory.setUserAgent(ua) }
+            if (requestHeaders.isNotEmpty()) httpDataSourceFactory.setDefaultRequestProperties(requestHeaders)
 
             // MovieBox signed CDN URLs can be throttled independently of their tokenless cache key.
             // Never serve MovieBox media bytes from disk cache; other providers retain the existing LRU cache.
