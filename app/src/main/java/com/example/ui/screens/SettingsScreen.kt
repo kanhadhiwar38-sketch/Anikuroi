@@ -44,8 +44,6 @@ fun SettingsScreen(
     onNavigateToWatchlist: () -> Unit = {},
     onNavigateToManageCategories: () -> Unit = {}
 ) {
-    var showLoginForm by remember { mutableStateOf(false) }
-    var showMxNoLoginDialog by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val history by viewModel.historyList.collectAsState()
     val favorites by viewModel.favoritesList.collectAsState()
@@ -54,137 +52,13 @@ fun SettingsScreen(
         history.groupBy { it.subjectId }.map { it.value.first() }
     }
 
-    LaunchedEffect(viewModel.isLoggedIn, viewModel.isAniFam) {
-        if (viewModel.isLoggedIn) {
-            viewModel.checkUserSession()
-            showLoginForm = false
-            if (viewModel.isAniFam) {
-                viewModel.syncAniFamHistory()
-            }
-        }
-    }
-
-    BackHandler(enabled = showLoginForm) {
-        showLoginForm = false
-    }
-
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(ObsidianDark)
             .padding(horizontal = 16.dp, vertical = 20.dp)
     ) {
-        if (viewModel.isLoggedIn || !showLoginForm) {
-            val user = viewModel.currentUserProfile
-            var showEditNicknameDialog by remember { mutableStateOf(false) }
-            var editNickname by remember { mutableStateOf(user?.nickname ?: "") }
-
-            val photoPickerLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
-                contract = androidx.activity.result.contract.ActivityResultContracts.GetContent()
-            ) { uri: android.net.Uri? ->
-                if (uri != null) {
-                    try {
-                        val inputStream = context.contentResolver.openInputStream(uri)
-                        val bytes = inputStream?.readBytes()
-                        if (bytes != null) {
-                            viewModel.uploadAvatarAndModifyProfile(
-                                nickname = user?.nickname ?: "",
-                                imageBytes = bytes,
-                                onSuccess = {
-                                    Toast.makeText(context, "Avatar updated", Toast.LENGTH_SHORT).show()
-                                },
-                                onError = { err ->
-                                    Toast.makeText(context, err, Toast.LENGTH_SHORT).show()
-                                }
-                            )
-                        }
-                    } catch (e: Exception) {
-                        Toast.makeText(context, "Failed to load image: ${e.message}", Toast.LENGTH_SHORT).show()
-                    }
-                }
-            }
-
-            if (showMxNoLoginDialog) {
-                AlertDialog(
-                    onDismissRequest = { showMxNoLoginDialog = false },
-                    containerColor = ObsidianCard,
-                    title = {
-                        Text(
-                            text = "Not Supported",
-                            color = TextPrimary,
-                            fontWeight = FontWeight.Bold
-                        )
-                    },
-                    text = {
-                        Image(
-                            painter = safePainterResource(id = R.drawable.img_mx_cat_1),
-                            contentDescription = "Not Supported",
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(240.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                        )
-                    },
-                    confirmButton = {
-                        Button(
-                            onClick = { showMxNoLoginDialog = false },
-                            colors = ButtonDefaults.buttonColors(containerColor = AccentPink)
-                        ) {
-                            Text("Got It", color = Color.White, fontWeight = FontWeight.Bold)
-                        }
-                    }
-                )
-            }
-
-            if (showEditNicknameDialog && viewModel.isLoggedIn) {
-                AlertDialog(
-                    onDismissRequest = { showEditNicknameDialog = false },
-                    title = { Text("Edit Nickname", color = TextPrimary, fontWeight = FontWeight.Bold) },
-                    text = {
-                        OutlinedTextField(
-                            value = editNickname,
-                            onValueChange = { editNickname = it },
-                            label = { Text("Nickname") },
-                            modifier = Modifier.fillMaxWidth(),
-                            singleLine = true,
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedTextColor = TextPrimary,
-                                unfocusedTextColor = TextPrimary,
-                                focusedBorderColor = AccentPink,
-                                unfocusedBorderColor = Color.Gray.copy(alpha = 0.3f)
-                            )
-                        )
-                    },
-                    confirmButton = {
-                        Button(
-                            onClick = {
-                                viewModel.updateProfile(
-                                    nickname = editNickname,
-                                    avatar = user?.avatar ?: "",
-                                    onSuccess = {
-                                        Toast.makeText(context, "Nickname updated", Toast.LENGTH_SHORT).show()
-                                        showEditNicknameDialog = false
-                                    },
-                                    onError = { err ->
-                                        Toast.makeText(context, err, Toast.LENGTH_SHORT).show()
-                                    }
-                                )
-                            },
-                            colors = ButtonDefaults.buttonColors(containerColor = AccentPink)
-                        ) {
-                            Text("Save", fontWeight = FontWeight.Bold)
-                        }
-                    },
-                    dismissButton = {
-                        TextButton(onClick = { showEditNicknameDialog = false }) {
-                            Text("Cancel", color = TextSecondary)
-                        }
-                    },
-                    containerColor = ObsidianCard
-                )
-            }
-
+        if (true) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -192,124 +66,21 @@ fun SettingsScreen(
                 horizontalAlignment = Alignment.Start,
                 verticalArrangement = Arrangement.Top
             ) {
-                // Section 1: Hero Profile Card
+                // AniKuroi identity card; account integration is intentionally detached.
                 Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable {
-                            if (viewModel.isLoggedIn) {
-                                editNickname = user?.nickname ?: ""
-                                showEditNicknameDialog = true
-                            } else if (viewModel.isMxPlayer) {
-                                showMxNoLoginDialog = true
-                            } else {
-                                showLoginForm = true
-                            }
-                        },
+                    modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = ObsidianCard),
                     shape = RoundedCornerShape(16.dp)
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        // Avatar Circle
-                        Box(
-                            modifier = Modifier
-                                .size(54.dp)
-                                .clip(CircleShape)
-                                .background(SurfaceRaised)
-                                .clickable {
-                                    if (viewModel.isLoggedIn) {
-                                        photoPickerLauncher.launch("image/*")
-                                    } else if (viewModel.isMxPlayer) {
-                                        showMxNoLoginDialog = true
-                                    } else {
-                                        showLoginForm = true
-                                    }
-                                },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            val localAvatar = remember(user?.avatar, viewModel.isAniFam) {
-                                if (viewModel.isAniFam) {
-                                    val file = java.io.File(context.filesDir, "anifam_avatar.jpg")
-                                    if (file.exists() && file.length() > 0) file else user?.avatar
-                                } else {
-                                    val file = java.io.File(context.filesDir, "moviebox_avatar.jpg")
-                                    val legacy = java.io.File(context.filesDir, "avatar.jpg")
-                                    if (file.exists() && file.length() > 0) file 
-                                    else if (legacy.exists() && legacy.length() > 0) legacy 
-                                    else user?.avatar
-                                }
-                            }
-                            if (viewModel.isLoggedIn && (!user?.avatar.isNullOrEmpty() || (localAvatar is java.io.File && localAvatar.exists()))) {
-                                AsyncImage(
-                                    model = localAvatar,
-                                    contentDescription = "Avatar",
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier.fillMaxSize()
-                                )
-                            } else {
-                                Image(
-                                    painter = safePainterResource(id = R.drawable.ic_default_avatar),
-                                    contentDescription = "Default Avatar",
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier.fillMaxSize()
-                                )
-                            }
+                    Row(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(modifier = Modifier.size(54.dp).clip(CircleShape).background(SurfaceRaised), contentAlignment = Alignment.Center) {
+                            Icon(imageVector = Icons.Filled.PlayArrow, contentDescription = "AniKuroi", tint = AccentPink, modifier = Modifier.size(30.dp))
                         }
-
                         Spacer(modifier = Modifier.width(14.dp))
-
-                        // Nickname and status
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = if (viewModel.isLoggedIn && !user?.nickname.isNullOrEmpty()) user!!.nickname else "Log in to your account",
-                                fontSize = 17.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = TextPrimary
-                            )
+                            Text("AniKuroi", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
                             Spacer(modifier = Modifier.height(3.dp))
-                            if (viewModel.isLoggedIn) {
-                                Text(
-                                    text = "ID: ${if (!user?.userId.isNullOrEmpty()) user!!.userId else "00000000"}",
-                                    fontSize = 12.sp,
-                                    color = TextSecondary
-                                )
-                            } else {
-                                Text(
-                                    text = "Sync history, favorites & settings",
-                                    fontSize = 12.sp,
-                                    color = TextSecondary
-                                )
-                            }
-                        }
-
-                        if (!viewModel.isLoggedIn) {
-                            Button(
-                                onClick = {
-                                    if (viewModel.isMxPlayer) {
-                                        showMxNoLoginDialog = true
-                                    } else {
-                                        showLoginForm = true
-                                    }
-                                },
-                                colors = ButtonDefaults.buttonColors(containerColor = AccentPink),
-                                shape = RoundedCornerShape(10.dp),
-                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
-                                modifier = Modifier.height(36.dp)
-                            ) {
-                                Text("Log In", fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                            }
-                        } else {
-                            Icon(
-                                imageVector = Icons.Filled.Edit,
-                                contentDescription = "Edit Profile",
-                                tint = TextSecondary,
-                                modifier = Modifier.size(18.dp)
-                            )
+                            Text("Your space for movies, anime & series", fontSize = 12.sp, color = TextSecondary)
                         }
                     }
                 }
@@ -1667,7 +1438,7 @@ fun SettingsScreen(
                                     try {
                                         val intent = android.content.Intent(
                                             android.content.Intent.ACTION_VIEW,
-                                            android.net.Uri.parse("https://anyfilm.pages.dev/")
+                                            android.net.Uri.parse("https://github.com/Sagar96670/Anikuroi/releases/latest")
                                         )
                                         intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
                                         context.startActivity(intent)
@@ -1691,7 +1462,7 @@ fun SettingsScreen(
                                     fontWeight = FontWeight.SemiBold
                                 )
                                 Text(
-                                    text = "Visit anyfilm.pages.dev",
+                                    text = "Visit AniKuroi Releases",
                                     color = TextSecondary,
                                     fontSize = 12.sp
                                 )
@@ -1896,35 +1667,10 @@ fun SettingsScreen(
 
                 Spacer(modifier = Modifier.height(28.dp))
 
-                // Sign Out Button (if logged in)
-                if (viewModel.isLoggedIn) {
-                    Button(
-                        onClick = {
-                            viewModel.logoutUser {
-                                Toast.makeText(context, "Logged out successfully", Toast.LENGTH_SHORT).show()
-                            }
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth(0.9f)
-                            .align(Alignment.CenterHorizontally)
-                            .height(48.dp)
-                            .testTag("logout_button"),
-                        colors = ButtonDefaults.buttonColors(containerColor = AccentPink),
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Icon(imageVector = Icons.Filled.ExitToApp, contentDescription = "Log Out")
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Sign Out", fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                    }
-                }
-
                 Spacer(modifier = Modifier.height(80.dp))
             }
-        } else {
-            AuthSheet(viewModel = viewModel, onDismiss = { showLoginForm = false })
         }
     }
-}
 
 @Composable
 fun WatchTogetherHubDialog(
