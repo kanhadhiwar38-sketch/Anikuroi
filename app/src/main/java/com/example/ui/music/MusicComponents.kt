@@ -39,7 +39,7 @@ fun shareMusicTrack(context: android.content.Context, track: MusicTrack) {
         type = "text/plain"
         putExtra(
             Intent.EXTRA_TEXT,
-            "Listening to ${track.title} by ${track.artist} on AniKuroi\nDownload AniKuroi: $ANYFILM_DOWNLOAD_URL"
+            "Listening to ${track.title} by ${track.artist} on AniKuroi\nDownload AniKuroi: $ANIKUROI_DOWNLOAD_URL"
         )
     }
     context.startActivity(Intent.createChooser(send, "Share track"))
