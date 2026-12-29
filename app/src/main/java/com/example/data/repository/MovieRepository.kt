@@ -1001,7 +1001,8 @@ class MovieRepository(
                     detailUrl = cachedSubject?.deepLink,
                     season = season,
                     episode = episode,
-                    forceFresh = forceFresh
+                    forceFresh = forceFresh,
+                    expectedSubjectType = if (cachedSubject?.isTvShow == true) 2 else 1
                 )
                 if (webInfo != null && webInfo.streamList.isNotEmpty()) {
                     webInfo.copy(subTitleList = deduplicateSubtitles(webInfo.subTitleList))
