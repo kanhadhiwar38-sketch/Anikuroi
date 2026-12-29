@@ -99,6 +99,13 @@ class MovieBoxWebResolverTest {
     }
 
     @Test
+    fun movieStreamsAreNotRejectedBySeriesEpisodeMetadata() {
+        val json = play("""{"url":"https://bcdn.example/movie.mp4","resolutions":"1080","se":1,"ep":1}""")
+        val result = MovieBoxWebContract.parsePlay(json, season = 0, episode = 0)
+        assertEquals(listOf("https://bcdn.example/movie.mp4"), result.streams.map { it.url })
+    }
+
+    @Test
     fun playAndCaptionPathsCarryExactSelection() {
         val playPath = MovieBoxWebContract.buildPlayPath("123", 2, 5, "demo-show-AbC_9")
         assertTrue(playPath.startsWith("/wefeed-h5api-bff/subject/play?"))
