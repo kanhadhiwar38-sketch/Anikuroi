@@ -348,7 +348,7 @@ object MovieBoxWebPlaybackClient {
   return try{
    val req=okhttp3.Request.Builder().url(MovieBoxWebContract.WEB_API+"/wefeed-h5api-bff/home")
     .header("Accept","application/json").header("Content-Type","application/json")
-    .header("X-Client-Info","{\\"timezone\\":\\"Asia/Kolkata\\"}").header("X-Request-Lang","en").header("x-site-domain","")
+    .header("X-Client-Info","{\"timezone\":\"Asia/Kolkata\"}").header("X-Request-Lang","en").header("x-site-domain","")
     .header("Referer",MovieBoxWebContract.ORIGIN+"/").header("Origin",MovieBoxWebContract.ORIGIN)
     .header("User-Agent",MovieBoxWebContract.USER_AGENT).header("X-Client-Token",MovieBoxWebContract.webClientToken()).get().build()
    client.newCall(req).execute().use{res->
@@ -374,7 +374,7 @@ object MovieBoxWebPlaybackClient {
      if(method=="POST"){b.post((body?:"{}").toRequestBody("application/json; charset=utf-8".toMediaType()));b.header("Content-Type","application/json")}
      client.newCall(b.build()).execute().use{res->
       val text=res.body?.string().orEmpty()
-      val expired=res.code==401||text.contains("JWT token has expired",true)||text.contains("\\"code\\":401")||text.contains("\\"code\\": 401")
+      val expired=res.code==401||text.contains("JWT token has expired",true)||text.contains("\"code\":401")||text.contains("\"code\": 401")
       if(expired&&attempt==0){bearer=guestBearer(true);if(bearer.isNullOrBlank()){MovieBoxPlaybackDiagnostics.recordUpstreamError("web API HTTP ${res.code}; token refresh failed");return null}}
       else{
        if(!res.isSuccessful){MovieBoxPlaybackDiagnostics.recordUpstreamError("web API HTTP ${res.code} for ${path.substringBefore('?')}");return null}
@@ -397,7 +397,8 @@ object MovieBoxWebPlaybackClient {
   val parsed=MovieBoxWebContract.parsePlay(playJson,season,episode)
   if(parsed.streams.isEmpty()){
    MovieBoxPlaybackDiagnostics.recordStreamCounts(parsed.candidateCount,parsed.rejectedCount,0)
-   MovieBoxPlaybackDiagnostics.recordUpstreamError("web play API code=${playJson.opt("code")?: "missing"} restricted=${parsed.restricted}; no accepted streams")
+   val apiCode=playJson.opt("code")?.toString() ?: "missing"
+   MovieBoxPlaybackDiagnostics.recordUpstreamError("web play API code=$apiCode restricted=" + parsed.restricted + "; no accepted streams")
    return null
   }
   val streams=parsed.streams.map{com.example.data.model.StreamItem(quality=it.quality,url=it.url,size=it.size,cookie=MovieBoxWebContract.MEDIA_COOKIE)}
