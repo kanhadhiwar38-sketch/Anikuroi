@@ -2,7 +2,6 @@ package com.example.worker
 
 import android.content.Context
 import android.os.Build
-import android.util.Base64
 import android.util.Log
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
@@ -127,8 +126,8 @@ class RecommendationAndUpdateWorker(
     private fun checkAndNotifyAppUpdate(prefs: PreferencesManager) {
         try {
             val endpoints = listOf(
-                String(Base64.decode("aHR0cHM6Ly9jZG4uanNkZWxpdnIubmV0L2doL3NvbG8xMjM0NTY4OS9BbnlGaWxtQG1haW4vdmVyc2lvbi5qc29u", Base64.DEFAULT), Charsets.UTF_8).trim(),
-                String(Base64.decode("aHR0cHM6Ly9yYXcuZ2l0aHVidXNlcmNvbnRlbnQuY29tL3NvbG8xMjM0NTY4OS9BbnlGaWxtL21haW4vdmVyc2lvbi5qc29u", Base64.DEFAULT), Charsets.UTF_8).trim()
+                "https://raw.githubusercontent.com/Sagar96670/Anikuroi/main/version.json",
+                "https://cdn.jsdelivr.net/gh/Sagar96670/Anikuroi@main/version.json"
             )
             val client = OkHttpClient.Builder()
                 .connectTimeout(10, TimeUnit.SECONDS)
@@ -141,7 +140,7 @@ class RecommendationAndUpdateWorker(
                     val finalUrl = if (url.contains("jsdelivr")) "$url?t=${System.currentTimeMillis()}" else url
                     val req = Request.Builder()
                         .url(finalUrl)
-                        .header("User-Agent", "AnyFilmApp")
+                        .header("User-Agent", "AniKuroiApp")
                         .header("Cache-Control", "no-cache")
                         .build()
                     client.newCall(req).execute().use { resp ->
