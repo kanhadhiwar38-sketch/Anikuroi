@@ -6,7 +6,6 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
-import android.util.Base64
 import android.widget.Toast
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -125,8 +124,8 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
             if (isManualCheck) isCheckingUpdate = true
             try {
                 val endpoints = listOf(
-                    String(Base64.decode("aHR0cHM6Ly9jZG4uanNkZWxpdnIubmV0L2doL3NvbG8xMjM0NTY4OS9BbnlGaWxtQG1haW4vdmVyc2lvbi5qc29u", Base64.DEFAULT), Charsets.UTF_8).trim(),
-                    String(Base64.decode("aHR0cHM6Ly9yYXcuZ2l0aHVidXNlcmNvbnRlbnQuY29tL3NvbG8xMjM0NTY4OS9BbnlGaWxtL21haW4vdmVyc2lvbi5qc29u", Base64.DEFAULT), Charsets.UTF_8).trim()
+                    "https://raw.githubusercontent.com/Sagar96670/Anikuroi/main/version.json",
+                    "https://cdn.jsdelivr.net/gh/Sagar96670/Anikuroi@main/version.json"
                 )
 
                 val client = OkHttpClient.Builder()
@@ -140,7 +139,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                         val finalUrl = if (targetUrl.contains("jsdelivr")) "$targetUrl?t=${System.currentTimeMillis()}" else targetUrl
                         val request = Request.Builder()
                             .url(finalUrl)
-                            .header("User-Agent", "AnyFilmApp")
+                            .header("User-Agent", "AniKuroiApp")
                             .header("Cache-Control", "no-cache")
                             .build()
 
