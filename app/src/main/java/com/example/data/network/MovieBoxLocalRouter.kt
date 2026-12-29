@@ -66,6 +66,7 @@ class MovieBoxLocalRouter(private val context: Context) {
     private var webBearerExpiresAt: Long = 0L
 
     private val webDetailPathCache = ConcurrentHashMap<String, String>()
+    private val webSearch400Cooldown = ConcurrentHashMap<String, Long>()
 
     private val responseCache = ConcurrentHashMap<String, Pair<Long, String>>()
     private val diskCachePrefs = context.getSharedPreferences("moviebox_api_cache", Context.MODE_PRIVATE)
@@ -2251,6 +2252,36 @@ class MovieBoxLocalRouter(private val context: Context) {
 
                         }
 
+                        // After a CDN 429, try webSearch only after official mobile/resource/TV/UGC candidates fail.
+                        if (forceRefresh && streams.none { st ->
+                                val candidate = st["url"]?.toString().orEmpty()
+                                candidate.startsWith("https://", ignoreCase = true) && !isMovieBoxTrapUrl(candidate)
+                            }) {
+                            val refreshedWeb = tryResolveWebPlayback(
+                                subjectId = finalSubjectId,
+                                season = if (isMovie) 0 else (resSe?.toIntOrNull() ?: 1),
+                                episode = if (isMovie) 0 else (resEp?.toIntOrNull() ?: 1),
+                                detailUrl = webDetailUrl,
+                                expectedSubjectType = if (isMovie) 1 else 2,
+                                forceFresh = true
+                            )
+                            if (refreshedWeb != null && refreshedWeb.streams.isNotEmpty()) {
+                                webCaptions = refreshedWeb.captions
+                                streams = refreshedWeb.streams.map { ws ->
+                                    mapOf<String, Any?>(
+                                        "quality" to ws.quality, "url" to ws.url,
+                                        "resolutions" to (if (ws.resolution > 0) ws.resolution.toString() else ""),
+                                        "resolution" to ws.resolution, "size" to ws.size,
+                                        "signCookie" to ws.cookie.ifBlank { MovieBoxWebContract.MEDIA_COOKIE },
+                                        "id" to ws.id, "streamId" to ws.id
+                                    )
+                                }.toMutableList()
+                                Log.i("LocalMovieBoxServer", "Forced refresh recovered " + streams.size + " stream(s) via webSearch/web play")
+                            } else {
+                                Log.w("LocalMovieBoxServer", "Forced refresh exhausted official candidates and webSearch/web play")
+                            }
+                        }
+
                         val prioritizedStreams = streams.map { it }
 
                         var workingUrl = ""
@@ -3840,7 +3871,7 @@ class MovieBoxLocalRouter(private val context: Context) {
         }
     }
 
-    private fun webGetJson(pathWithQuery: String, detailPath: String? = null, postBody: String? = null, forceFresh: Boolean = false): org.json.JSONObject? {
+    private fun webGetJson(pathWithQuery: String, detailPath: String? = null, postBody: String? = null, forceFresh: Boolean = false, searchSubjectId: String? = null): org.json.JSONObject? {
         var bearer = webBearer(forceNew = forceFresh) ?: return null
         for (attempt in 0..1) {
             val referer = if (!detailPath.isNullOrEmpty()) {
@@ -3879,7 +3910,18 @@ class MovieBoxLocalRouter(private val context: Context) {
                     if (unauthorized && attempt == 0) {
                         retryWithFreshToken = true
                     } else {
-                        if (!response.isSuccessful) { MovieBoxPlaybackDiagnostics.recordUpstreamError("router web API HTTP ${response.code} for ${pathWithQuery.substringBefore('?')}"); return null }
+                        if (!response.isSuccessful) {
+                            val endpoint = pathWithQuery.substringBefore('?')
+                            if (endpoint == MovieBoxWebContract.buildSearchPath() && response.code == 400) {
+                                searchSubjectId?.let { webSearch400Cooldown[it] = System.currentTimeMillis() + TimeUnit.MINUTES.toMillis(30) }
+                                val detail = body.take(180)
+                                MovieBoxPlaybackDiagnostics.recordSearchMatch("HTTP 400; search suppressed for 30m")
+                                MovieBoxPlaybackDiagnostics.recordUpstreamError("router web search HTTP 400; body=" + detail)
+                            } else {
+                                MovieBoxPlaybackDiagnostics.recordUpstreamError("router web API HTTP " + response.code + " for " + endpoint)
+                            }
+                            return null
+                        }
                         return try {
                             org.json.JSONObject(body)
                         } catch (_: Exception) {
@@ -3923,9 +3965,14 @@ class MovieBoxLocalRouter(private val context: Context) {
     }
 
     private fun webSearchDetailPath(subjectId: String, title: String, expectedSubjectType: Int, forceFresh: Boolean = false): String? {
+        val cooldownUntil = webSearch400Cooldown[subjectId] ?: 0L
+        if (System.currentTimeMillis() < cooldownUntil) {
+            MovieBoxPlaybackDiagnostics.recordSearchMatch("skipped after prior HTTP 400; cooldown active")
+            return null
+        }
         for (keyword in MovieBoxWebContract.searchKeywords(title)) {
             val body = MovieBoxWebContract.buildSearchBody(keyword)
-            val json = webGetJson(MovieBoxWebContract.buildSearchPath(), detailPath = null, postBody = body, forceFresh = forceFresh) ?: continue
+            val json = webGetJson(MovieBoxWebContract.buildSearchPath(), detailPath = null, postBody = body, forceFresh = forceFresh, searchSubjectId = subjectId) ?: continue
             val path = MovieBoxWebContract.detailPathForSubject(json, subjectId, title, expectedSubjectType)
             if (path != null) {
                 Log.i("LocalMovieBoxServer", "Web search resolved detail path for $subjectId")
