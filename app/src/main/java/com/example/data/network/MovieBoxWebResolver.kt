@@ -17,7 +17,7 @@ object MovieBoxPlaybackDiagnostics {
  @Volatile private var lastHttp429="none"
  fun recordHttp429(url:String,responseHeaders:Map<String,List<String>>,requestHeaders:Map<String,String>){
   val host=runCatching{URI(url).host?:"unknown"}.getOrDefault("unknown")
-  val useful=responseHeaders.filterKeys{key->key.equals("Retry-After",true)||key.equals("Date",true)||key.equals("Server",true)||key.equals("Via",true)||key.equals("Content-Type",true)||key.equals("CF-Ray",true)||key.startsWith("X-RateLimit-",true)||key.startsWith("X-Cache",true)}
+  val useful=responseHeaders.filterKeys{key->!key.equals("Set-Cookie",true)&&!key.equals("Set-Cookie2",true)&&!key.equals("Authorization",true)}
   val req="Referer=${requestHeaders.entries.firstOrNull{it.key.equals("Referer",true)}?.value?:"missing"}; Origin=${requestHeaders.entries.firstOrNull{it.key.equals("Origin",true)}?.value?:"missing"}; User-Agent=${requestHeaders.entries.firstOrNull{it.key.equals("User-Agent",true)}?.value?:"missing"}; Cookie=${if(requestHeaders.keys.any{it.equals("Cookie",true)})"present (redacted)" else "none"}"
   lastHttp429="HTTP 429 host=$host responseHeaders=$useful requestHeaders={$req}"
   lastPlayerError=lastHttp429.take(400)
