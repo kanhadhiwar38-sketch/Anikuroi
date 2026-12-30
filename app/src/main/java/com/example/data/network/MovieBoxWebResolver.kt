@@ -234,7 +234,7 @@ object MovieBoxWebContract {
                     if (key.lowercase() in allowed && value.isNotEmpty() &&
                         !value.contains('\n') && !value.contains('\r') &&
                         (key.equals("cookie", ignoreCase = true) || !value.contains(';'))
-                    ) "\${key}=\${value}" else null
+                    ) "${key}=${value}" else null
                 }.toList()
             }.orEmpty()
             val upstreamCookie = stream.str("cookie") ?: stream.str("signCookie") ?: ""
