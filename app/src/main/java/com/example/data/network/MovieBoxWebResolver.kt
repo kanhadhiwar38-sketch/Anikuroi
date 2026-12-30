@@ -128,8 +128,6 @@ object MovieBoxWebContract {
         .put("keyword", keyword)
         .put("page", 1)
         .put("perPage", 24)
-        // Match upstream web-client requests; filter movie/series results locally.
-        .put("subjectType", 0)
         .toString()
 
     /** Search terms to try when a title's mobile detail has no `detailUrl`. */
@@ -396,10 +394,15 @@ object MovieBoxWebPlaybackClient {
    for(attempt in 0..1){
     try{
      val b=okhttp3.Request.Builder().url(MovieBoxWebContract.WEB_API+path)
-      .header("User-Agent",MovieBoxWebContract.USER_AGENT)
+      .header("Accept","application/json")
+      .header("Content-Type","application/json")
+      .header("X-Client-Info","{\"timezone\":\"Asia/Kolkata\"}")
+      .header("X-Request-Lang","en")
+      .header("x-site-domain","")
       .header("Referer",if(detailPath.isNullOrBlank())MovieBoxWebContract.ORIGIN+"/" else MovieBoxWebContract.ORIGIN+"/detail/$detailPath")
       .header("Origin",MovieBoxWebContract.ORIGIN)
-      .header("Accept","application/json, text/plain, */*")
+      .header("User-Agent",MovieBoxWebContract.USER_AGENT)
+      .header("Accept","application/json")
      if(!bearer.isNullOrBlank())b.header("Authorization","Bearer $bearer")
      if(method=="POST"){b.post((body?:"{}").toRequestBody("application/json; charset=utf-8".toMediaType()));b.header("Content-Type","application/json")}
      client.newCall(b.build()).execute().use{res->
