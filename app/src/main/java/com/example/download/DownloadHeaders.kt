@@ -41,7 +41,7 @@ object DownloadHeaders {
         }
 
         if (cookies.isNotBlank()) {
-            val extraCookies = mutableListOf<String>()
+            val cookieValues = mutableListOf<String>()
             cookies.split(";").forEach { rawPair ->
                 val pair = rawPair.trim()
                 if (pair.isNotEmpty()) {
@@ -53,16 +53,16 @@ object DownloadHeaders {
                             "user-agent" -> headers["User-Agent"] = value
                             "referer" -> headers["Referer"] = value
                             "origin" -> headers["Origin"] = value
-                            "cookie" -> headers["Cookie"] = value
-                            else -> extraCookies.add(pair)
+                            "cookie" -> cookieValues.add(value)
+                            else -> cookieValues.add(pair)
                         }
                     } else {
-                        extraCookies.add(pair)
+                        cookieValues.add(pair)
                     }
                 }
             }
-            if (extraCookies.isNotEmpty()) {
-                headers["Cookie"] = extraCookies.joinToString("; ")
+            if (cookieValues.isNotEmpty()) {
+                headers["Cookie"] = cookieValues.joinToString("; ")
             }
         }
         return headers
