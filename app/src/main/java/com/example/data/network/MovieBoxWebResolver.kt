@@ -15,11 +15,23 @@ object MovieBoxPlaybackDiagnostics {
  @Volatile private var lastUpstreamError="none"
  @Volatile private var lastPlayerError="none"
  @Volatile private var lastHttp429="none"
- fun recordHttp429(url:String,responseHeaders:Map<String,List<String>>,requestHeaders:Map<String,String>){
+ @Volatile private var retryCount=0
+ @Volatile private var selectedStream="none"
+ @Volatile private var retryAfterMs=0L
+ fun recordSelectedStream(url:String,quality:String,retries:Int=retryCount){
+  val host=runCatching{URI(url).host?:"unknown"}.getOrDefault("unknown")
+  val path=runCatching{URI(url).rawPath.orEmpty()}.getOrDefault("")
+  retryCount=retries
+  selectedStream="quality=$quality host=$host path=$path".take(300)
+ }
+ fun recordHttp429(url:String,responseHeaders:Map<String,List<String>>,requestHeaders:Map<String,String>,retries:Int=retryCount,selected:String=selectedStream){
   val host=runCatching{URI(url).host?:"unknown"}.getOrDefault("unknown")
   val useful=responseHeaders.filterKeys{key->!key.equals("Set-Cookie",true)&&!key.equals("Set-Cookie2",true)&&!key.equals("Authorization",true)}
   val req="Referer=${requestHeaders.entries.firstOrNull{it.key.equals("Referer",true)}?.value?:"missing"}; Origin=${requestHeaders.entries.firstOrNull{it.key.equals("Origin",true)}?.value?:"missing"}; User-Agent=${requestHeaders.entries.firstOrNull{it.key.equals("User-Agent",true)}?.value?:"missing"}; Cookie=${if(requestHeaders.keys.any{it.equals("Cookie",true)})"present (redacted)" else "none"}"
-  lastHttp429="HTTP 429 host=$host responseHeaders=$useful requestHeaders={$req}"
+  retryCount=retries
+  selectedStream=selected.take(300)
+  retryAfterMs=com.example.download.DownloadHeaders.retryAfterMs(responseHeaders)
+  lastHttp429="HTTP 429 host=$host retryCount=$retryCount retryAfterMs=$retryAfterMs selectedStream=$selectedStream responseHeaders=$useful requestHeaders={$req}"
   lastPlayerError=lastHttp429.take(400)
  }
  fun recordDetailStatus(value:String){detailStatus=value.take(240)}
@@ -27,7 +39,7 @@ object MovieBoxPlaybackDiagnostics {
  fun recordStreamCounts(total:Int,rejected:Int,accepted:Int){streamCounts="data.streams=$total accepted=$accepted rejected=$rejected"}
  fun recordUpstreamError(value:String){lastUpstreamError=value.take(400)}
  fun recordPlayerError(value:String){lastPlayerError=value.take(400)}
- fun snapshot(subjectId:String):String="subject=$subjectId; detail=$detailStatus; webSearch=$searchMatch; $streamCounts; lastUpstreamError=$lastUpstreamError; lastHttp429=$lastHttp429; lastExoPlayerError=$lastPlayerError"
+ fun snapshot(subjectId:String):String="subject=$subjectId; detail=$detailStatus; webSearch=$searchMatch; $streamCounts; retryCount=$retryCount; selectedStream=$selectedStream; retryAfterMs=$retryAfterMs; lastUpstreamError=$lastUpstreamError; lastHttp429=$lastHttp429; lastExoPlayerError=$lastPlayerError"
 }
 
 /**
