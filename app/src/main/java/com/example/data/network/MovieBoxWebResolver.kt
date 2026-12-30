@@ -223,6 +223,22 @@ object MovieBoxWebContract {
                 ?: "Source"
             val id = textId(stream.opt("id"))
             val size = stream.str("size") ?: resolution?.let { "${it}p" } ?: ""
+            // Preserve only explicit upstream media request headers. The app never
+            // manufactures cookies; these values are passed through to the data source.
+            val mediaHeaders = stream.optJSONObject("headers")
+                ?: stream.optJSONObject("requestHeaders")
+            val headerDirectives = mediaHeaders?.let { headers ->
+                val allowed = setOf("user-agent", "referer", "origin", "cookie")
+                headers.keys().asSequence().mapNotNull { key ->
+                    val value = headers.opt(key)?.toString()?.trim().orEmpty()
+                    if (key.lowercase() in allowed && value.isNotEmpty() &&
+                        !value.contains(';') && !value.contains('\\n') && !value.contains('\\r')
+                    ) "${key}=${value}" else null
+                }.toList()
+            }.orEmpty()
+            val upstreamCookie = stream.str("cookie") ?: stream.str("signCookie") ?: ""
+            val preservedMediaHeaders = (listOf(upstreamCookie).filter { it.isNotBlank() } + headerDirectives)
+                .joinToString("; ")
             streams.add(
                 MovieBoxWebStream(
                     id = id,
@@ -230,7 +246,7 @@ object MovieBoxWebContract {
                     quality = label,
                     resolution = resolution ?: 0,
                     size = size,
-                    cookie = stream.str("cookie") ?: stream.str("signCookie") ?: "",
+                    cookie = preservedMediaHeaders,
                 )
             )
         }
