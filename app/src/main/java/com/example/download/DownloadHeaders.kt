@@ -1,6 +1,8 @@
 package com.example.download
 
 import com.example.data.network.MovieBoxWebContract
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
 
 /**
  * Request headers for stream downloads. Keep MovieBox defaults aligned with
@@ -30,6 +32,20 @@ object DownloadHeaders {
         isCastleUrl(url) -> CASTLE_UA
         isAniFamUrl(url) -> ANIFAM_UA
         else -> MovieBoxWebContract.MEDIA_UA
+    }
+
+    /** Parse RFC 7231 Retry-After as delta-seconds or an HTTP date. */
+    fun retryAfterMs(responseHeaders: Map<String, List<String>>, nowMs: Long = System.currentTimeMillis()): Long {
+        val raw = responseHeaders.entries.firstOrNull { it.key.equals("Retry-After", ignoreCase = true) }
+            ?.value?.firstOrNull()?.trim().orEmpty()
+        if (raw.isEmpty()) return 0L
+        val delay = raw.toLongOrNull()?.let { seconds ->
+            if (seconds <= 0L) 0L else seconds.coerceAtMost(21_600L) * 1000L
+        } ?: runCatching {
+            (ZonedDateTime.parse(raw, DateTimeFormatter.RFC_1123_DATE_TIME).toInstant().toEpochMilli() - nowMs)
+                .coerceAtLeast(0L).coerceAtMost(21_600_000L)
+        }.getOrDefault(0L)
+        return delay
     }
 
     fun build(
