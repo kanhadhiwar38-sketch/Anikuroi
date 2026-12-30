@@ -5084,7 +5084,6 @@ PlayerControllerOverlay()
                                 playbackError = null
                                 viewModel.streamRefreshError = null
                                 val pos = exoPlayer.currentPosition.coerceAtLeast(0L)
-                                movieBox429SameUrlRetryDone = false
                                 movieBox429RefreshAttempted = false
                                 viewModel.retryCurrentStream(pos, onStreamResolved = { mediaRebuildTick += 1 }, forceFresh = isMovieBoxPlayback)
                             }) {
