@@ -1268,25 +1268,28 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                 if (isMovieBoxPlayback) MovieBoxPlaybackDiagnostics.recordPlayerError(
                     "code=${error.errorCodeName}; message=${error.message?:"unknown"}; cause=${error.cause?.javaClass?.simpleName}: ${error.cause?.message}"
                 )
-                // Ignore errors for the dummy playlist transition item (placeholder media in
-                // the episode playlist — never a real failure of the active stream).
                 val failedUri = exoPlayer.currentMediaItem?.localConfiguration?.uri?.toString()
-                if (failedUri == "http://dummy.mp4") return
-
+                val httpResponseError = generateSequence(error as Throwable?) { it.cause }
+                    .filterIsInstance<androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException>()
+                    .firstOrNull()
+                val errorUri = httpResponseError?.dataSpec?.uri?.toString() ?: failedUri
                 android.util.Log.e(
                     "PlayerScreen",
-                    "Player error on ${failedUri ?: "unknown source"}: ${error.errorCodeName}",
+                    "Player error: errorCode=${error.errorCode}, errorCodeName=${error.errorCodeName}, " +
+                        "httpStatus=${httpResponseError?.responseCode ?: "unavailable"}, uri=${errorUri ?: "unknown"}",
                     error
                 )
+
+                // Ignore errors for the dummy playlist transition item (placeholder media in
+                // the episode playlist — never a real failure of the active stream).
+                if (failedUri == "http://dummy.mp4") return
 
                 // Record the failing position so the rebuilt stream resumes there
                 val failedPos = exoPlayer.currentPosition.coerceAtLeast(0L)
                 viewModel.playbackProgressMs = failedPos
 
                 val retryKey = viewModel.currentEpisode?.episodeId ?: streamUrl
-                val http429 = generateSequence(error as Throwable?) { it.cause }
-                    .filterIsInstance<androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException>()
-                    .firstOrNull { it.responseCode == 429 }
+                val http429 = httpResponseError?.takeIf { it.responseCode == 429 }
                 if (http429 != null && isMovieBoxPlayback) {
                     val failedUri = http429.dataSpec.uri.toString()
                     streamRetryCount += 1
@@ -1318,14 +1321,13 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                             playbackError = "HTTP 429 — refreshing stream after Retry-After…"
                             viewModel.retryCurrentStream(failedPos, onStreamResolved = {
                                 val refreshedUrl = viewModel.selectedStream?.url.orEmpty()
-                                val failedHosts = failedMovieBoxUrls.mapNotNull { url ->
-                                    runCatching { Uri.parse(url).host?.lowercase() }.getOrNull()
-                                }.toSet()
-                                val refreshedHost = runCatching {
-                                    Uri.parse(refreshedUrl).host?.lowercase()
-                                }.getOrNull()
-                                if (refreshedUrl.isBlank() || refreshedHost.isNullOrBlank() ||
-                                    refreshedHost in failedHosts
+                                val refreshedUri = runCatching { Uri.parse(refreshedUrl) }.getOrNull()
+                                val refreshedHost = refreshedUri?.host
+                                if (refreshedUrl.isBlank() ||
+                                    (!refreshedUrl.startsWith("http://", ignoreCase = true) &&
+                                     !refreshedUrl.startsWith("https://", ignoreCase = true)) ||
+                                    refreshedHost.isNullOrBlank() ||
+                                    refreshedUrl in failedMovieBoxUrls
                                 ) {
                                     isRetryingStream = false
                                     playbackError = "HTTP 429 (rate limited). No fresh, unthrottled upstream stream was returned. Try later or open externally.\\n" +
