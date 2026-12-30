@@ -1,7 +1,7 @@
 package com.example.data.network
-import okhttp3.RequestBody.Companion.toRequestBody
-import okhttp3.MediaType.Companion.toMediaType
 
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URI
@@ -9,25 +9,33 @@ import java.net.URLEncoder
 import java.security.MessageDigest
 
 object MovieBoxPlaybackDiagnostics {
- @Volatile private var detailStatus="not requested"
- @Volatile private var searchMatch="not attempted"
- @Volatile private var streamCounts="not parsed"
- @Volatile private var lastUpstreamError="none"
- @Volatile private var lastPlayerError="none"
- @Volatile private var lastHttp429="none"
- fun recordHttp429(url:String,responseHeaders:Map<String,List<String>>,requestHeaders:Map<String,String>){
-  val host=runCatching{URI(url).host?:"unknown"}.getOrDefault("unknown")
-  val useful=responseHeaders.filterKeys{key->!key.equals("Set-Cookie",true)&&!key.equals("Set-Cookie2",true)&&!key.equals("Authorization",true)}
-  val req="Referer=${requestHeaders.entries.firstOrNull{it.key.equals("Referer",true)}?.value?:"missing"}; Origin=${requestHeaders.entries.firstOrNull{it.key.equals("Origin",true)}?.value?:"missing"}; User-Agent=${requestHeaders.entries.firstOrNull{it.key.equals("User-Agent",true)}?.value?:"missing"}; Cookie=${if(requestHeaders.keys.any{it.equals("Cookie",true)})"present (redacted)" else "none"}"
-  lastHttp429="HTTP 429 host=$host responseHeaders=$useful requestHeaders={$req}"
-  lastPlayerError=lastHttp429.take(400)
- }
- fun recordDetailStatus(value:String){detailStatus=value.take(240)}
- fun recordSearchMatch(value:String){searchMatch=value.take(240)}
- fun recordStreamCounts(total:Int,rejected:Int,accepted:Int){streamCounts="data.streams=$total accepted=$accepted rejected=$rejected"}
- fun recordUpstreamError(value:String){lastUpstreamError=value.take(400)}
- fun recordPlayerError(value:String){lastPlayerError=value.take(400)}
- fun snapshot(subjectId:String):String="subject=$subjectId; detail=$detailStatus; webSearch=$searchMatch; $streamCounts; lastUpstreamError=$lastUpstreamError; lastHttp429=$lastHttp429; lastExoPlayerError=$lastPlayerError"
+    @Volatile private var detailStatus = "not requested"
+    @Volatile private var searchMatch = "not attempted"
+    @Volatile private var streamCounts = "not parsed"
+    @Volatile private var lastUpstreamError = "none"
+    @Volatile private var lastPlayerError = "none"
+    @Volatile private var lastHttp429 = "none"
+
+    fun recordHttp429(url: String, responseHeaders: Map<String, List<String>>, requestHeaders: Map<String, String>) {
+        val host = runCatching { URI(url).host ?: "unknown" }.getOrDefault("unknown")
+        val useful = responseHeaders.filterKeys { key ->
+            !key.equals("Set-Cookie", true) && !key.equals("Set-Cookie2", true) && !key.equals("Authorization", true)
+        }
+        val req = "Referer=${requestHeaders.entries.firstOrNull { it.key.equals("Referer", true) }?.value ?: "missing"}; " +
+            "Origin=${requestHeaders.entries.firstOrNull { it.key.equals("Origin", true) }?.value ?: "missing"}; " +
+            "User-Agent=${requestHeaders.entries.firstOrNull { it.key.equals("User-Agent", true) }?.value ?: "missing"}; " +
+            "Cookie=${if (requestHeaders.keys.any { it.equals("Cookie", true) }) "present (redacted)" else "none"}"
+        lastHttp429 = "HTTP 429 host=$host responseHeaders=$useful requestHeaders={$req}"
+        lastPlayerError = lastHttp429.take(400)
+    }
+
+    fun recordDetailStatus(value: String) { detailStatus = value.take(240) }
+    fun recordSearchMatch(value: String) { searchMatch = value.take(240) }
+    fun recordStreamCounts(total: Int, rejected: Int, accepted: Int) { streamCounts = "data.streams=$total accepted=$accepted rejected=$rejected" }
+    fun recordUpstreamError(value: String) { lastUpstreamError = value.take(400) }
+    fun recordPlayerError(value: String) { lastPlayerError = value.take(400) }
+    fun snapshot(subjectId: String): String =
+        "subject=$subjectId; detail=$detailStatus; webSearch=$searchMatch; $streamCounts; lastUpstreamError=$lastUpstreamError; lastHttp429=$lastHttp429; lastExoPlayerError=$lastPlayerError"
 }
 
 /**
@@ -143,42 +151,49 @@ object MovieBoxWebContract {
     }
 
     /** Exact ID first, then conservative normalized-title matching for CAM/Hindi/dub variants. */
-    fun detailPathForSubject(searchResponse:JSONObject,subjectId:String,targetTitle:String?=null,expectedSubjectType:Int?=null):String? {
-        val target=subjectId.trim()
-        if(target.isEmpty())return null
-        val data=searchResponse.optJSONObject("data")
-        val items=data?.optJSONArray("items")?:data?.optJSONArray("list")?:return null
-        val wanted=normalizedTitleTokens(targetTitle.orEmpty())
-        var fallback:Pair<Double,String>?=null
-        for(index in 0 until items.length()){
-            val item=items.optJSONObject(index)?:continue
+    fun detailPathForSubject(searchResponse: JSONObject, subjectId: String, targetTitle: String? = null, expectedSubjectType: Int? = null): String? {
+        val target = subjectId.trim()
+        if (target.isEmpty()) return null
+        val data = searchResponse.optJSONObject("data")
+        val items = data?.optJSONArray("items") ?: data?.optJSONArray("list") ?: return null
+        val wanted = normalizedTitleTokens(targetTitle.orEmpty())
+        var fallback: Pair<Double, String>? = null
+        for (index in 0 until items.length()) {
+            val item = items.optJSONObject(index) ?: continue
             val itemType = item.opt("subjectType").takeUnless { it == null || it == JSONObject.NULL }
                 ?: item.opt("type").takeUnless { it == null || it == JSONObject.NULL }
             val parsedType = itemType?.toString()?.toDoubleOrNull()?.toInt()
             if (expectedSubjectType != null && parsedType != null && parsedType != expectedSubjectType) continue
-            val id=textId(item.opt("subjectId")).ifEmpty{textId(item.opt("id"))}
-            val detail=item.str("detailPath")?:item.str("detailUrl")
-            val path=detailPathFromDetailUrl(detail)?:continue
-            if(id==target){MovieBoxPlaybackDiagnostics.recordSearchMatch("exact subjectId match");return path}
-            val candidateTitle=item.str("title")?:item.str("name")?:item.str("subjectName")?:""
-            val candidate=normalizedTitleTokens(candidateTitle)
-            if(wanted.isNotEmpty()&&candidate.isNotEmpty()){
-                val score=wanted.intersect(candidate).size.toDouble()/maxOf(wanted.size,candidate.size).toDouble()
-                val single=wanted.size==1&&candidate.contains(wanted.first())
-                if((score>=0.60||single)&&(fallback==null||score>fallback!!.first))fallback=score to path
+            val id = textId(item.opt("subjectId")).ifEmpty { textId(item.opt("id")) }
+            val detail = item.str("detailPath") ?: item.str("detailUrl")
+            val path = detailPathFromDetailUrl(detail) ?: continue
+            if (id == target) {
+                MovieBoxPlaybackDiagnostics.recordSearchMatch("exact subjectId match")
+                return path
+            }
+            val candidateTitle = item.str("title") ?: item.str("name") ?: item.str("subjectName") ?: ""
+            val candidate = normalizedTitleTokens(candidateTitle)
+            if (wanted.isNotEmpty() && candidate.isNotEmpty()) {
+                val score = wanted.intersect(candidate).size.toDouble() / maxOf(wanted.size, candidate.size).toDouble()
+                val single = wanted.size == 1 && candidate.contains(wanted.first())
+                if ((score >= 0.60 || single) && (fallback == null || score > fallback!!.first)) fallback = score to path
             }
         }
-        val match=fallback
-        if(match!=null){MovieBoxPlaybackDiagnostics.recordSearchMatch("normalized title match; subjectId variant; score=${match.first}");return match.second}
+        val match = fallback
+        if (match != null) {
+            MovieBoxPlaybackDiagnostics.recordSearchMatch("normalized title match; subjectId variant; score=${match.first}")
+            return match.second
+        }
         MovieBoxPlaybackDiagnostics.recordSearchMatch("no exact subjectId or safe title match")
         return null
     }
-    private fun normalizedTitleTokens(raw:String):Set<String>{
-        val clean=raw.lowercase()
-            .replace(Regex("""\[[^]]*]|\([^)]*\)""")," ")
-            .replace(Regex("""\b(cam|hdcam|hindi|english|dual audio|dubbed|dub|subbed|sub|uncut|proper|webrip|web-dl|hdrip|480p|720p|1080p|2160p)\b""")," ")
-            .replace(Regex("""[^a-z0-9]+""")," ").trim()
-        return clean.split(Regex("""\s+""")).filter{it.length>=2}.toSet()
+
+    private fun normalizedTitleTokens(raw: String): Set<String> {
+        val clean = raw.lowercase()
+            .replace(Regex("""\[[^]]*]|\([^)]*\)"""), " ")
+            .replace(Regex("""\b(cam|hdcam|hindi|english|dual audio|dubbed|dub|subbed|sub|uncut|proper|webrip|web-dl|hdrip|480p|720p|1080p|2160p)\b"""), " ")
+            .replace(Regex("""[^a-z0-9]+"""), " ").trim()
+        return clean.split(Regex("""\s+""")).filter { it.length >= 2 }.toSet()
     }
 
     private fun encode(value: String): String = URLEncoder.encode(value, "UTF-8")
@@ -197,25 +212,25 @@ object MovieBoxWebContract {
         if (flagTrue(data, "limited") || flagTrue(data, "vipLocked")) {
             return MovieBoxWebPlay(emptyList(), emptyList(), restricted = true)
         }
-        val array=data.optJSONArray("streams") ?: data.optJSONArray("streamList")
+        val array = data.optJSONArray("streams") ?: data.optJSONArray("streamList")
             ?: data.optJSONArray("resources") ?: data.optJSONArray("list")
-            ?: run { MovieBoxPlaybackDiagnostics.recordStreamCounts(0,0,0); return MovieBoxWebPlay(emptyList(),emptyList()) }
-        val streams=mutableListOf<MovieBoxWebStream>()
-        var rejected=0
-        for(index in 0 until array.length()){
-            val stream=array.optJSONObject(index)
-            if(stream==null){rejected++;continue}
-            if (flagTrue(stream,"vipLocked") || flagTrue(stream,"isVipLocked") ||
-                flagTrue(stream,"isLocked") || flagTrue(stream,"needVip") || flagTrue(stream,"vipOnly") ||
-                hasDrm(stream.opt("drm")) || hasDrm(stream.opt("drmType")) || flagTrue(stream,"drmProtected")) {
+            ?: run { MovieBoxPlaybackDiagnostics.recordStreamCounts(0, 0, 0); return MovieBoxWebPlay(emptyList(), emptyList()) }
+        val streams = mutableListOf<MovieBoxWebStream>()
+        var rejected = 0
+        for (index in 0 until array.length()) {
+            val stream = array.optJSONObject(index)
+            if (stream == null) { rejected++; continue }
+            if (flagTrue(stream, "vipLocked") || flagTrue(stream, "isVipLocked") ||
+                flagTrue(stream, "isLocked") || flagTrue(stream, "needVip") || flagTrue(stream, "vipOnly") ||
+                hasDrm(stream.opt("drm")) || hasDrm(stream.opt("drmType")) || flagTrue(stream, "drmProtected")) {
                 rejected++; continue
             }
-            if(episodeMismatch(stream,season,episode)){rejected++;continue}
-            val rawUrl=stream.str("url")?:stream.str("playUrl")?:stream.str("src")?:stream.str("downloadUrl")
-            if(rawUrl.isNullOrBlank()){rejected++;continue}
-            val url=rawUrl.trim()
-            if(!isHttpsUrl(url)||isPreviewOrPlaceholderUrl(url)){rejected++;continue}
-            if(streams.any{it.url==url}){rejected++;continue}
+            if (episodeMismatch(stream, season, episode)) { rejected++; continue }
+            val rawUrl = stream.str("url") ?: stream.str("playUrl") ?: stream.str("src") ?: stream.str("downloadUrl")
+            if (rawUrl.isNullOrBlank()) { rejected++; continue }
+            val url = rawUrl.trim()
+            if (!isHttpsUrl(url) || isPreviewOrPlaceholderUrl(url)) { rejected++; continue }
+            if (streams.any { it.url == url }) { rejected++; continue }
             val resolution = resolutionOf(stream)
             val label = resolution?.let { "${it}p" }
                 ?: stream.str("quality")?.trim()?.takeIf { it.isNotEmpty() }
@@ -223,8 +238,6 @@ object MovieBoxWebContract {
                 ?: "Source"
             val id = textId(stream.opt("id"))
             val size = stream.str("size") ?: resolution?.let { "${it}p" } ?: ""
-            // Preserve only explicit upstream media request headers. The app never
-            // manufactures cookies; these values are passed through to the data source.
             val mediaHeaders = stream.optJSONObject("headers")
                 ?: stream.optJSONObject("requestHeaders")
             val headerDirectives = mediaHeaders?.let { headers ->
@@ -251,14 +264,12 @@ object MovieBoxWebContract {
                 )
             )
         }
-        // Keep every valid resolved entry: a later CDN host may still be healthy
-        // when the preferred host is rate-limited.
         val ordered = streams.sortedWith(
             compareByDescending<MovieBoxWebStream> { it.resolution }
                 .thenByDescending { it.size.toLongOrNull() ?: 0L }
         )
-        MovieBoxPlaybackDiagnostics.recordStreamCounts(array.length(),rejected,ordered.size)
-        return MovieBoxWebPlay(ordered,emptyList(),candidateCount=array.length(),rejectedCount=rejected)
+        MovieBoxPlaybackDiagnostics.recordStreamCounts(array.length(), rejected, ordered.size)
+        return MovieBoxWebPlay(ordered, emptyList(), candidateCount = array.length(), rejectedCount = rejected)
     }
 
     fun parseCaptions(root: JSONObject): List<MovieBoxWebCaption> {
@@ -376,15 +387,13 @@ data class MovieBoxWebStream(
 data class MovieBoxWebCaption(val lan: String, val lanName: String, val url: String)
 
 data class MovieBoxWebPlay(
-    val streams:List<MovieBoxWebStream>,
-    val captions:List<MovieBoxWebCaption>,
-    val restricted:Boolean=false,
-    val candidateCount:Int=0,
-    val rejectedCount:Int=0,
+    val streams: List<MovieBoxWebStream>,
+    val captions: List<MovieBoxWebCaption>,
+    val restricted: Boolean = false,
+    val candidateCount: Int = 0,
+    val rejectedCount: Int = 0,
 )
 
-// Public web resolver with guest-token bootstrap and one refresh retry.
-// Kept as the single bridge used by MovieRepository for MovieBox fallback playback.
 object MovieBoxWebPlaybackClient {
     @Volatile private var bearerToken: String? = null
     @Volatile private var bearerExpiresAt = 0L
@@ -562,10 +571,7 @@ object MovieBoxWebPlaybackClient {
                 quality = it.quality,
                 url = it.url,
                 size = it.size,
-                // Leave absent media cookies empty. Player/download data sources apply
-                // host-specific default headers; injecting the generic MovieBox directive
-                // here would override the hakunaymatata CDN's ZokoAnime origin policy.
-                cookie = it.cookie
+                cookie = it.cookie.ifBlank { MovieBoxWebContract.MEDIA_COOKIE }
             )
         }
         val captions = MovieBoxWebContract.parseCaptions(playJson).map {
@@ -574,4 +580,3 @@ object MovieBoxWebPlaybackClient {
         return com.example.data.model.PlayInfo(streamList = streams, subTitleList = captions)
     }
 }
-
