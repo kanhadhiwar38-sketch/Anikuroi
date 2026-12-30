@@ -1290,7 +1290,6 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                 if (http429 != null && isMovieBoxPlayback) {
                     val failedUri = http429.dataSpec.uri.toString()
                     streamRetryCount += 1
-                    val selectedLabel = viewModel.selectedStream?.quality ?: "unknown"
                     MovieBoxPlaybackDiagnostics.recordHttp429(
                         failedUri,
                         http429.headerFields.orEmpty(),
