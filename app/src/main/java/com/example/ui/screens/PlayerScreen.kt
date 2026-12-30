@@ -280,6 +280,11 @@ fun PlayerScreen(viewModel: MovieViewModel) {
     val rawUrl = selectedStream?.url ?: ""
     val streamUrl = if (rawUrl == "https://macdn.aoneroom.com/other/2026/09/04/b164fbfb4347792950bdfbfb563d39d9.mp4") "" else rawUrl
     val selectedCookie = selectedStream?.cookie ?: ""
+    LaunchedEffect(rawUrl, selectedStream?.quality) {
+        if (rawUrl.isNotBlank()) MovieBoxPlaybackDiagnostics.recordSelectedStream(
+            rawUrl, selectedStream?.quality ?: "unknown", streamRetryCount
+        )
+    }
     val subtitleUrl = viewModel.selectedSubtitle?.url
     val durationTraceProvider = when {
         viewModel.isCastle || streamUrl.contains("fcxmb.com", ignoreCase = true) ||
@@ -681,6 +686,7 @@ fun PlayerScreen(viewModel: MovieViewModel) {
         failedMovieBoxUrls = failedMovieBoxUrls + currentUrl
         viewModel.playbackProgressMs = exoPlayer.currentPosition.coerceAtLeast(0L)
         viewModel.selectedStream = next
+        MovieBoxPlaybackDiagnostics.recordSelectedStream(next.url, next.quality, streamRetryCount)
         playbackError = "$reason Switching to ${next.quality}…"
         isRetryingStream = false
         android.util.Log.w("PlayerScreen", "MovieBox source fallback: ${next.quality}")
@@ -1290,21 +1296,41 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                     .firstOrNull { it.responseCode == 429 }
                 if (http429 != null && isMovieBoxPlayback) {
                     val failedUri = http429.dataSpec.uri.toString()
-                    MovieBoxPlaybackDiagnostics.recordHttp429(failedUri, http429.headerFields.orEmpty(), previewHeaders)
+                    streamRetryCount += 1
+                    val selectedLabel = viewModel.selectedStream?.quality ?: "unknown"
+                    MovieBoxPlaybackDiagnostics.recordHttp429(
+                        failedUri,
+                        http429.headerFields.orEmpty(),
+                        previewHeaders,
+                        retries = streamRetryCount,
+                        selected = "$selectedLabel @ ${runCatching { Uri.parse(failedUri).host }.getOrNull() ?: "unknown"}"
+                    )
+                    // Never re-request a throttled URL/host during the provider's
+                    // Retry-After window. A different upstream-returned stream is
+                    // eligible after the advertised backoff; no URL/header spoofing.
                     failedMovieBoxUrls = failedMovieBoxUrls + failedUri + streamUrl
-                    // A 429 is host-scoped throttling: never retry the same URL or
-                    // another URL on the already-throttled CDN host.
-                    if (switchToNextMovieBoxSource(
-                            "MovieBox CDN returned HTTP 429; switching to a different CDN host.",
-                            requireDifferentHost = true
-                        )
-                    ) return
-                    if (retryKey == streamRetryKey && !movieBox429RefreshAttempted) {
-                        movieBox429RefreshAttempted = true
-                        isRetryingStream = true
-                        playbackError = "HTTP 429 — requesting a fresh MovieBox stream…"
-                        playbackRetryScope.launch {
-                            delay(1500L + kotlin.random.Random.nextLong(150L, 700L))
+                    isRetryingStream = true
+                    playbackError = "HTTP 429 — waiting for the CDN Retry-After window…"
+                    val retryDelayMs = com.example.download.DownloadHeaders.retryAfterMs(
+                        http429.headerFields.orEmpty()
+                    )
+                    playbackRetryScope.launch {
+                        if (retryDelayMs > 0L) delay(retryDelayMs)
+                        if (switchToNextMovieBoxSource(
+                                "MovieBox CDN returned HTTP 429; switching to an upstream-provided stream.",
+                                requireDifferentHost = true
+                            )
+                        ) {
+                            MovieBoxPlaybackDiagnostics.recordSelectedStream(
+                                viewModel.selectedStream?.url.orEmpty(),
+                                viewModel.selectedStream?.quality ?: "unknown",
+                                streamRetryCount
+                            )
+                            return@launch
+                        }
+                        if (retryKey == streamRetryKey && !movieBox429RefreshAttempted) {
+                            movieBox429RefreshAttempted = true
+                            playbackError = "HTTP 429 — refreshing stream after Retry-After…"
                             viewModel.retryCurrentStream(failedPos, onStreamResolved = {
                                 val refreshedUrl = viewModel.selectedStream?.url.orEmpty()
                                 val failedHosts = failedMovieBoxUrls.mapNotNull { url ->
@@ -1317,18 +1343,23 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                                     refreshedHost in failedHosts
                                 ) {
                                     isRetryingStream = false
-                                    playbackError = "HTTP 429 (rate limited). Fresh resolution returned the same throttled CDN host; it was not requested again. Try later or open externally.\\n" +
+                                    playbackError = "HTTP 429 (rate limited). No fresh, unthrottled upstream stream was returned. Try later or open externally.\\n" +
                                         MovieBoxPlaybackDiagnostics.snapshot(subject.id)
                                 } else {
+                                    MovieBoxPlaybackDiagnostics.recordSelectedStream(
+                                        refreshedUrl, viewModel.selectedStream?.quality ?: "unknown",
+                                        streamRetryCount
+                                    )
+                                    isRetryingStream = false
                                     mediaRebuildTick += 1
                                 }
                             }, forceFresh = true)
+                            return@launch
                         }
-                        return
+                        isRetryingStream = false
+                        playbackError = "HTTP 429 (rate limited). No alternate upstream stream is currently available. Retry later or open externally.\\n" +
+                            MovieBoxPlaybackDiagnostics.snapshot(subject.id)
                     }
-                    isRetryingStream = false
-                    playbackError = "HTTP 429 (rate limited). MovieBox returned a throttled CDN URL after fresh resolution. Retry later or open externally.\n" +
-                        MovieBoxPlaybackDiagnostics.snapshot(subject.id)
                     return
                 }
                 val allowed = retryKey == streamRetryKey && streamRetryCount < 1
