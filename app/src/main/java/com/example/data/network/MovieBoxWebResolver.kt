@@ -232,8 +232,9 @@ object MovieBoxWebContract {
                 headers.keys().asSequence().mapNotNull { key ->
                     val value = headers.opt(key)?.toString()?.trim().orEmpty()
                     if (key.lowercase() in allowed && value.isNotEmpty() &&
-                        !value.contains(';') && !value.contains('\\n') && !value.contains('\\r')
-                    ) "${key}=${value}" else null
+                        !value.contains('\n') && !value.contains('\r') &&
+                        (key.equals("cookie", ignoreCase = true) || !value.contains(';'))
+                    ) "\${key}=\${value}" else null
                 }.toList()
             }.orEmpty()
             val upstreamCookie = stream.str("cookie") ?: stream.str("signCookie") ?: ""
