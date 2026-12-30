@@ -316,7 +316,7 @@ fun PlayerScreen(viewModel: MovieViewModel) {
             map["Referer"] = "${com.example.data.network.MovieBoxWebContract.ORIGIN}/"
             map["Origin"] = com.example.data.network.MovieBoxWebContract.ORIGIN
         }
-        if (viewModel.isAniFam || rawUrl.contains("dramahot.top") || rawUrl.contains("zokoanime") || rawUrl.contains("hakunaymatata")) {
+        if (viewModel.isAniFam || rawUrl.contains("dramahot.top") || rawUrl.contains("zokoanime")) {
             map["Referer"] = "https://zokoanime.video/"
             map["Origin"] = "https://zokoanime.video"
         }
