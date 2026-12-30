@@ -280,11 +280,6 @@ fun PlayerScreen(viewModel: MovieViewModel) {
     val rawUrl = selectedStream?.url ?: ""
     val streamUrl = if (rawUrl == "https://macdn.aoneroom.com/other/2026/09/04/b164fbfb4347792950bdfbfb563d39d9.mp4") "" else rawUrl
     val selectedCookie = selectedStream?.cookie ?: ""
-    LaunchedEffect(rawUrl, selectedStream?.quality) {
-        if (rawUrl.isNotBlank()) MovieBoxPlaybackDiagnostics.recordSelectedStream(
-            rawUrl, selectedStream?.quality ?: "unknown", streamRetryCount
-        )
-    }
     val subtitleUrl = viewModel.selectedSubtitle?.url
     val durationTraceProvider = when {
         viewModel.isCastle || streamUrl.contains("fcxmb.com", ignoreCase = true) ||
@@ -635,6 +630,11 @@ fun PlayerScreen(viewModel: MovieViewModel) {
     // Bumps the media LaunchedEffect keys so a re-resolved (possibly identical) URL is rebuilt too
     var mediaRebuildTick by remember { mutableStateOf(0) }
     val playbackRetryScope = rememberCoroutineScope()
+    LaunchedEffect(rawUrl, selectedStream?.quality, streamRetryCount) {
+        if (rawUrl.isNotBlank()) MovieBoxPlaybackDiagnostics.recordSelectedStream(
+            rawUrl, selectedStream?.quality ?: "unknown", streamRetryCount
+        )
+    }
 
     val isMovieBoxPlayback = !viewModel.isCastle && !viewModel.isAniFam && !viewModel.isMxPlayer &&
         !subject.id.startsWith("pikashow_", ignoreCase = true)
