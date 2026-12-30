@@ -1,9 +1,8 @@
 package com.example.download
 
 import com.example.data.network.MovieBoxWebContract
-import java.text.SimpleDateFormat
-import java.util.Locale
-import java.util.TimeZone
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
 
 /**
  * Request headers for stream downloads. Keep MovieBox defaults aligned with
@@ -43,11 +42,7 @@ object DownloadHeaders {
         val delay = raw.toLongOrNull()?.let { seconds ->
             if (seconds <= 0L) 0L else seconds.coerceAtMost(21_600L) * 1000L
         } ?: runCatching {
-            val formatter = SimpleDateFormat("EEE, dd MMM yyyy HH:mm:ss z", Locale.US).apply {
-                timeZone = TimeZone.getTimeZone("GMT")
-                isLenient = false
-            }
-            (formatter.parse(raw)?.time?.minus(nowMs) ?: 0L)
+            (ZonedDateTime.parse(raw, DateTimeFormatter.RFC_1123_DATE_TIME).toInstant().toEpochMilli() - nowMs)
                 .coerceAtLeast(0L).coerceAtMost(21_600_000L)
         }.getOrDefault(0L)
         return delay
