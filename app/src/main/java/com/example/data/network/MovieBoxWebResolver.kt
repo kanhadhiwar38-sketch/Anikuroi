@@ -545,7 +545,10 @@ object MovieBoxWebPlaybackClient {
                 quality = it.quality,
                 url = it.url,
                 size = it.size,
-                cookie = it.cookie.ifBlank { MovieBoxWebContract.MEDIA_COOKIE }
+                // Leave absent media cookies empty. Player/download data sources apply
+                // host-specific default headers; injecting the generic MovieBox directive
+                // here would override the hakunaymatata CDN's ZokoAnime origin policy.
+                cookie = it.cookie
             )
         }
         val captions = MovieBoxWebContract.parseCaptions(playJson).map {

@@ -33,6 +33,25 @@ class DownloadHeadersTest {
     }
 
     @Test
+    fun hakunayCdnUsesUpstreamZokoAnimeOriginUnlessStreamOverridesIt() {
+        val defaults = DownloadHeaders.build(
+            cookies = "",
+            defaultUserAgent = DownloadHeaders.MOVIEBOX_UA,
+            mediaUrl = "https://bcdnt.hakunaymatata.com/video.mp4"
+        )
+        assertEquals("https://zokoanime.video/", defaults["Referer"])
+        assertEquals("https://zokoanime.video", defaults["Origin"])
+
+        val explicit = DownloadHeaders.build(
+            cookies = "Referer=https://stream.example/;Origin=https://stream.example",
+            defaultUserAgent = DownloadHeaders.MOVIEBOX_UA,
+            mediaUrl = "https://bcdnt.hakunaymatata.com/video.mp4"
+        )
+        assertEquals("https://stream.example/", explicit["Referer"])
+        assertEquals("https://stream.example", explicit["Origin"])
+    }
+
+    @Test
     fun anifamHostsUseOkHttpUserAgent() {
         assertTrue(DownloadHeaders.isAniFamUrl("https://anifam.example/m3u8"))
         assertEquals(DownloadHeaders.ANIFAM_UA, DownloadHeaders.defaultUserAgent("https://megaplay.buzz/x.m3u8"))

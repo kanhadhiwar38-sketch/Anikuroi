@@ -32,12 +32,20 @@ object DownloadHeaders {
         else -> MovieBoxWebContract.MEDIA_UA
     }
 
-    fun build(cookies: String, defaultUserAgent: String): MutableMap<String, String> {
+    fun build(
+        cookies: String,
+        defaultUserAgent: String,
+        mediaUrl: String? = null,
+        includeMovieBoxDefaults: Boolean = true
+    ): MutableMap<String, String> {
         val headers = linkedMapOf("User-Agent" to defaultUserAgent)
         val isMovieBoxRequest = defaultUserAgent == MovieBoxWebContract.MEDIA_UA
-        if (isMovieBoxRequest) {
-            headers["Referer"] = "${MovieBoxWebContract.ORIGIN}/"
-            headers["Origin"] = MovieBoxWebContract.ORIGIN
+        if (isMovieBoxRequest && includeMovieBoxDefaults) {
+            // AnyFilm's player contract uses the ZokoAnime origin for this CDN family.
+            val isHakunayCdn = mediaUrl?.contains("hakunaymatata", ignoreCase = true) == true
+            val origin = if (isHakunayCdn) "https://zokoanime.video" else MovieBoxWebContract.ORIGIN
+            headers["Referer"] = "$origin/"
+            headers["Origin"] = origin
         }
 
         if (cookies.isNotBlank()) {
