@@ -128,6 +128,7 @@ object MovieBoxWebContract {
         .put("keyword", keyword)
         .put("page", 1)
         .put("perPage", 24)
+        .put("subjectType", 0)
         .toString()
 
     /** Search terms to try when a title's mobile detail has no `detailUrl`. */
