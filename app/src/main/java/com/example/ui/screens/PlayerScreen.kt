@@ -641,7 +641,6 @@ fun PlayerScreen(viewModel: MovieViewModel) {
     var streamRetryCount by remember { mutableStateOf(0) }
     var isRetryingStream by remember { mutableStateOf(false) }
     var failedMovieBoxUrls by remember { mutableStateOf<Set<String>>(emptySet()) }
-    var movieBox429SameUrlRetryDone by remember { mutableStateOf(false) }
     var movieBox429RefreshAttempted by remember { mutableStateOf(false) }
     // Bumps the media LaunchedEffect keys so a re-resolved (possibly identical) URL is rebuilt too
     var mediaRebuildTick by remember { mutableStateOf(0) }
@@ -657,11 +656,10 @@ fun PlayerScreen(viewModel: MovieViewModel) {
     }
     LaunchedEffect(viewModel.currentEpisode?.episodeId, subject.id) {
         failedMovieBoxUrls = emptySet()
-        movieBox429SameUrlRetryDone = false
         movieBox429RefreshAttempted = false
     }
 
-    fun switchToNextMovieBoxSource(reason: String): Boolean {
+    fun switchToNextMovieBoxSource(reason: String, requireDifferentHost: Boolean = false): Boolean {
         if (!isMovieBoxPlayback) return false
         val currentUrl = viewModel.selectedStream?.url.orEmpty()
         val failedHosts = failedMovieBoxUrls.mapNotNull { url ->
@@ -670,8 +668,10 @@ fun PlayerScreen(viewModel: MovieViewModel) {
         val currentHost = runCatching { Uri.parse(currentUrl).host?.lowercase() }.getOrNull()
         val next = viewModel.playInfo?.streamList.orEmpty()
             .filter { candidate ->
+                val candidateHost = runCatching { Uri.parse(candidate.url).host?.lowercase() }.getOrNull()
                 candidate.url.isNotBlank() && candidate.url != currentUrl &&
                     candidate.url !in failedMovieBoxUrls &&
+                    (!requireDifferentHost || (!candidateHost.isNullOrBlank() && candidateHost !in failedHosts)) &&
                     !com.example.data.network.MovieBoxWebContract.isPlaceholderUrl(candidate.url) &&
                     (candidate.url.startsWith("https://", true) || candidate.url.startsWith("http://", true))
             }
@@ -1310,19 +1310,13 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                     val failedUri = http429.dataSpec.uri.toString()
                     MovieBoxPlaybackDiagnostics.recordHttp429(failedUri, http429.headerFields.orEmpty(), previewHeaders)
                     failedMovieBoxUrls = failedMovieBoxUrls + failedUri + streamUrl
-                    if (switchToNextMovieBoxSource("MovieBox CDN returned HTTP 429; trying another available mirror.")) return
-                    if (retryKey == streamRetryKey && !movieBox429SameUrlRetryDone) {
-                        movieBox429SameUrlRetryDone = true
-                        isRetryingStream = true
-                        playbackError = "HTTP 429 — retrying briefly…"
-                        playbackRetryScope.launch {
-                            delay(900L + kotlin.random.Random.nextLong(100L, 650L))
-                            exoPlayer.seekTo(failedPos)
-                            exoPlayer.prepare()
-                            exoPlayer.playWhenReady = true
-                        }
-                        return
-                    }
+                    // A 429 is host-scoped throttling: never retry the same URL or
+                    // another URL on the already-throttled CDN host.
+                    if (switchToNextMovieBoxSource(
+                            "MovieBox CDN returned HTTP 429; switching to a different CDN host.",
+                            requireDifferentHost = true
+                        )
+                    ) return
                     if (retryKey == streamRetryKey && !movieBox429RefreshAttempted) {
                         movieBox429RefreshAttempted = true
                         isRetryingStream = true
@@ -1330,7 +1324,22 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                         playbackRetryScope.launch {
                             delay(1500L + kotlin.random.Random.nextLong(150L, 700L))
                             viewModel.retryCurrentStream(failedPos, onStreamResolved = {
-                                mediaRebuildTick += 1
+                                val refreshedUrl = viewModel.selectedStream?.url.orEmpty()
+                                val failedHosts = failedMovieBoxUrls.mapNotNull { url ->
+                                    runCatching { Uri.parse(url).host?.lowercase() }.getOrNull()
+                                }.toSet()
+                                val refreshedHost = runCatching {
+                                    Uri.parse(refreshedUrl).host?.lowercase()
+                                }.getOrNull()
+                                if (refreshedUrl.isBlank() || refreshedHost.isNullOrBlank() ||
+                                    refreshedHost in failedHosts
+                                ) {
+                                    isRetryingStream = false
+                                    playbackError = "HTTP 429 (rate limited). Fresh resolution returned the same throttled CDN host; it was not requested again. Try later or open externally.\\n" +
+                                        MovieBoxPlaybackDiagnostics.snapshot(subject.id)
+                                } else {
+                                    mediaRebuildTick += 1
+                                }
                             }, forceFresh = true)
                         }
                         return

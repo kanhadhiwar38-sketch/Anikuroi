@@ -1718,6 +1718,8 @@ class MovieViewModel(application: Application) : AndroidViewModel(application) {
                 // Notify the UI that a fresh source is ready (used to force a player rebuild
                 // even when the re-resolved URL is identical to the expired one).
                 onStreamResolved?.invoke()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 android.util.Log.e("MovieViewModel", "retryCurrentStream failed", e)
                 streamRefreshError = "Stream refresh failed. Please check your connection and try again."
@@ -2562,6 +2564,8 @@ class MovieViewModel(application: Application) : AndroidViewModel(application) {
                 ?: info.streamList.firstOrNull()
             val url = stream?.url?.takeIf { it.isNotBlank() && !it.contains("macdn.aoneroom.com") } ?: return null
             Pair(url, stream.cookie)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (_: Exception) {
             null
         }

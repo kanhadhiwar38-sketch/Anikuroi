@@ -974,6 +974,10 @@ class MovieRepository(
             // the independent web resolver from being attempted.
             val rawInfo = try {
                 api.playInfo(subjectId, season, episode, quality, resourceId, if (forceFresh) 1 else 0)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                // Cancellation is a lifecycle signal, not an upstream failure. Never
+                // continue into the synchronous web fallback after the owner is gone.
+                throw e
             } catch (e: Exception) {
                 MovieBoxPlaybackDiagnostics.recordUpstreamError("mobile play-info exception: ${e.javaClass.simpleName}: ${e.message}")
                 android.util.Log.w("MovieRepository", "MovieBox mobile play-info failed: ${e.message}")
