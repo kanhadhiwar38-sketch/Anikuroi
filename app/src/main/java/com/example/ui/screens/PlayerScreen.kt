@@ -630,12 +630,6 @@ fun PlayerScreen(viewModel: MovieViewModel) {
     // Bumps the media LaunchedEffect keys so a re-resolved (possibly identical) URL is rebuilt too
     var mediaRebuildTick by remember { mutableStateOf(0) }
     val playbackRetryScope = rememberCoroutineScope()
-    LaunchedEffect(rawUrl, selectedStream?.quality, streamRetryCount) {
-        if (rawUrl.isNotBlank()) MovieBoxPlaybackDiagnostics.recordSelectedStream(
-            rawUrl, selectedStream?.quality ?: "unknown", streamRetryCount
-        )
-    }
-
     val isMovieBoxPlayback = !viewModel.isCastle && !viewModel.isAniFam && !viewModel.isMxPlayer &&
         !subject.id.startsWith("pikashow_", ignoreCase = true)
 
@@ -686,7 +680,6 @@ fun PlayerScreen(viewModel: MovieViewModel) {
         failedMovieBoxUrls = failedMovieBoxUrls + currentUrl
         viewModel.playbackProgressMs = exoPlayer.currentPosition.coerceAtLeast(0L)
         viewModel.selectedStream = next
-        MovieBoxPlaybackDiagnostics.recordSelectedStream(next.url, next.quality, streamRetryCount)
         playbackError = "$reason Switching to ${next.quality}…"
         isRetryingStream = false
         android.util.Log.w("PlayerScreen", "MovieBox source fallback: ${next.quality}")
@@ -1302,8 +1295,6 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                         failedUri,
                         http429.headerFields.orEmpty(),
                         previewHeaders,
-                        retries = streamRetryCount,
-                        selected = "$selectedLabel @ ${runCatching { Uri.parse(failedUri).host }.getOrNull() ?: "unknown"}"
                     )
                     // Never re-request a throttled URL/host during the provider's
                     // Retry-After window. A different upstream-returned stream is
@@ -1321,11 +1312,6 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                                 requireDifferentHost = true
                             )
                         ) {
-                            MovieBoxPlaybackDiagnostics.recordSelectedStream(
-                                viewModel.selectedStream?.url.orEmpty(),
-                                viewModel.selectedStream?.quality ?: "unknown",
-                                streamRetryCount
-                            )
                             return@launch
                         }
                         if (retryKey == streamRetryKey && !movieBox429RefreshAttempted) {
@@ -1346,10 +1332,6 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                                     playbackError = "HTTP 429 (rate limited). No fresh, unthrottled upstream stream was returned. Try later or open externally.\\n" +
                                         MovieBoxPlaybackDiagnostics.snapshot(subject.id)
                                 } else {
-                                    MovieBoxPlaybackDiagnostics.recordSelectedStream(
-                                        refreshedUrl, viewModel.selectedStream?.quality ?: "unknown",
-                                        streamRetryCount
-                                    )
                                     isRetryingStream = false
                                     mediaRebuildTick += 1
                                 }
